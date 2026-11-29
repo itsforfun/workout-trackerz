@@ -10,11 +10,38 @@ function workoutSessions() {
     return programSessions().filter(s => s.type === 'workout');
 }
 
-// Rolling rotation: the day after the last one trained, regardless of weekday
+// Rotation in rounds (v3.4): a round is one pass through every session of the program. Up next is the first
+// session not yet done in the current round, counted from where the round was meant to start, so a session skipped
+// by doing a later one first comes back next (B on Monday → A, then C). Nothing expires, so someone training twice
+// a week on a three-day program still reaches C. Order is a coaching convention; weekly sets are what count.
+function rotationState(sessions = workoutSessions()) {
+    const n = PROGRAMS[currentProgram].days.length;
+    const list = sessions.filter(s => Number.isInteger(s.day) && s.day >= 0 && s.day < n);
+    if (!list.length) return { next: 0, catchUp: false, missedOn: null };
+    // A new round starts after the last session of the previous one, so after a catch-up the order simply carries on
+    // (Pull, Legs, then Push caught up on Monday → Pull next, not Push again two days later)
+    let start = 0;
+    let round = [];
+    let done = new Set();   // kept as we go: one pass over the history, however long
+    list.forEach((s, i) => {
+        if (!round.length) start = i ? (list[i - 1].day + 1) % n : 0;
+        round.push(s);
+        done.add(s.day);
+        if (done.size === n) { round = []; done = new Set(); }
+    });
+    if (!round.length) return { next: (list[list.length - 1].day + 1) % n, catchUp: false, missedOn: null };
+    const pos = d => (d - start + n) % n;
+    let next = start;
+    for (let k = 0; k < n; k++) {
+        const d = (start + k) % n;
+        if (!done.has(d)) { next = d; break; }
+    }
+    const later = round.find(r => pos(r.day) > pos(next));
+    return { next, catchUp: !!later, missedOn: later ? later.date : null };
+}
+
 function getNextDay() {
-    const sessions = workoutSessions();
-    if (!sessions.length) return 0;
-    return (sessions[sessions.length - 1].day + 1) % PROGRAMS[currentProgram].days.length;
+    return rotationState().next;
 }
 
 // Workouts across every program, for streaks
@@ -182,7 +209,17 @@ function renderToday() {
     `).join('');
     // The hero names the session; the other days, the warm-up and the exercise list fold under it
     const weekday = new Date().toLocaleDateString(LOCALE, { weekday: 'long' });
-    document.getElementById('todayKicker').textContent = `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${tr(firstWorkout ? 'Your first workout' : todayDay === nextDay ? 'Up next' : 'Your pick')}`;
+    const rotation = rotationState();
+    // "Catch-up" above the owed session's name (no weekday: the day it was skipped is rarely the day it was due)
+    const kicker = document.getElementById('todayKicker');
+    const catchUp = !firstWorkout && todayDay === nextDay && rotation.catchUp;
+    kicker.textContent = catchUp
+        ? `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${tr('Catch-up')}`
+        : `${weekday.charAt(0).toUpperCase()}${weekday.slice(1)} · ${tr(firstWorkout ? 'Your first workout' : todayDay === nextDay ? 'Up next' : 'Your pick')}`;
+    // A catch-up explains itself on tap (How the coach works → Missed sessions)
+    kicker.classList.toggle('tappable', catchUp);
+    kicker.onclick = catchUp ? () => openScience('Missed sessions') : null;
+    renderTopUp();
     renderTodayPick(prog, firstWorkout);
     document.getElementById('todaySaga').innerHTML = sessionSagaLine();
     document.getElementById('todayTitle').textContent = prog.days[todayDay];
@@ -601,7 +638,7 @@ function renderRestDay(offDay, showingLift) {
             <h2>Recover</h2>
             <p>Recovery is where the training takes hold. Your steps and habits still count today.</p>
             ${cardio ? `<p class="rest-cardio">Feel like moving? Easy Zone 2 cardio helps recovery: <strong>${Math.round(hr * z.pct[0] / 100)}–${Math.round(hr * z.pct[1] / 100)} bpm</strong>, 20–40 min.</p>` : ''}
-            ${missed ? `<div class="coach-card compact"><div class="coach-kicker">Catch up</div><p>You missed a lifting day this week. ${escapeHtml(missed)} fits in today.</p></div>` : ''}
+            ${missed ? `<div class="coach-card compact"><div class="coach-kicker">Catch-up</div><p>${escapeHtml(tr(`${missed} is still to do this week. It fits in today.`))}</p></div>` : ''}
             <div class="rest-actions">
                 ${cardio ? '<button class="btn" onclick="setTodayMode(\'cardio\')">Optional cardio</button>' : ''}
                 <button class="btn${missed ? ' btn-primary' : ''}" onclick="setTodayMode('lift')">${missed ? 'Lift today' : 'Lift anyway'}</button>
@@ -677,7 +714,7 @@ function renderCardioView(plan, showingLift, chosen = false) {
             <h2>Zone ${rec.zone} <span>${escapeHtml(rec.name)}</span></h2>
             <div class="cardio-target"><strong>${bpm(rec)}</strong> bpm · ${escapeHtml(rec.sessions[0][2])}</div>
         </div>
-        ${!chosen && missedLiftDay() ? `<div class="coach-card compact"><div class="coach-kicker">Catch up</div><p>You missed a lifting day this week. ${escapeHtml(missedLiftDay())} fits in today instead of cardio.</p><button class="btn btn-primary" onclick="setTodayMode('lift')">Lift today</button></div>` : ''}
+        ${!chosen && missedLiftDay() ? `<div class="coach-card compact"><div class="coach-kicker">Catch-up</div><p>${escapeHtml(tr(`${missedLiftDay()} is still to do this week. It fits in today instead of cardio.`))}</p><button class="btn btn-primary" onclick="setTodayMode('lift')">Lift today</button></div>` : ''}
         <div class="cardio-week">
             <div class="cardio-week-top">
                 <span>This week</span>

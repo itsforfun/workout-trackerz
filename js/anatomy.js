@@ -119,25 +119,51 @@ function muscleList(groups) {
 }
 
 // Hard sets per muscle group over the last 7 days, from every program's log (supporting muscles count half)
-function weeklyMuscleSets(end = todayStr()) {
-    const start = addDays(end, -6);
+// The exercise behind a logged id: the program's own, the name saved with a swap (v3.4+), an older swap's name
+// found from its slug among the swap options, and failing that the original it replaced (same muscles)
+function loggedExerciseName(prog, exId, entry) {
+    // A typed swap name the app doesn't know would count for no muscles: then fall back to what it replaced
+    if (entry && entry.name && exerciseMuscles(entry.name).main.length) return entry.name;
+    const own = prog.exercises.find(ex => ex.id === exId);
+    if (own) return own.name;
+    const [slot, slug] = String(exId).split('~');
+    const original = prog.exercises.find(ex => ex.id === slot);
+    if (slug && typeof SWAPS !== 'undefined') {
+        const hit = (SWAPS[(original && original.swapKey) || slot] || []).find(([name]) => slugify(name) === slug);
+        if (hit) return hit[0];
+    }
+    return original ? original.name : exId;
+}
+
+// Sets per muscle group logged between two dates, from every program or one; a swap counts as the exercise actually
+// done. Also by date (all sets, and main-muscle sets only), so a day's real work can stand in for an estimate.
+// Supporting muscles count half. Finished cycles (_archive) count too, so a new cycle doesn't wipe the recent past.
+function loggedMuscleSets(start, end, onlyProgram = null) {
     const sets = {};
+    const byDate = {};
+    const mainByDate = {};
+    const archive = allData._archive || {};
     Object.entries(PROGRAMS).forEach(([progId, prog]) => {
-        const data = allData[progId];
-        if (!data) return;
-        const names = new Map(prog.exercises.map(ex => [ex.id, ex.name]));
-        Object.entries(data).forEach(([exId, weeks]) => {
+        if (onlyProgram && progId !== onlyProgram) return;
+        const logs = [allData[progId], ...(archive[progId] || []).map(c => c && c.data)].filter(Boolean);
+        logs.forEach(data => Object.entries(data).forEach(([exId, weeks]) => {
             if (!weeks || typeof weeks !== 'object') return;
             Object.values(weeks).forEach(entry => {
                 if (!entry || typeof entry !== 'object' || !entry.date || entry.date < start || entry.date > end) return;
                 const count = (entry.sets || []).length || 1;
-                const m = exerciseMuscles(names.get(exId) || exId);
-                m.main.forEach(g => { sets[g] = (sets[g] || 0) + count; });
-                m.extra.forEach(g => { sets[g] = (sets[g] || 0) + count / 2; });
+                const m = exerciseMuscles(loggedExerciseName(prog, exId, entry));
+                const day = byDate[entry.date] = byDate[entry.date] || {};
+                const main = mainByDate[entry.date] = mainByDate[entry.date] || {};
+                m.main.forEach(g => { sets[g] = (sets[g] || 0) + count; day[g] = (day[g] || 0) + count; main[g] = (main[g] || 0) + count; });
+                m.extra.forEach(g => { sets[g] = (sets[g] || 0) + count / 2; day[g] = (day[g] || 0) + count / 2; });
             });
-        });
+        }));
     });
-    return sets;
+    return { sets, byDate, mainByDate };
+}
+
+function weeklyMuscleSets(end = todayStr(), start = addDays(end, -6)) {
+    return loggedMuscleSets(start, end).sets;
 }
 
 const MAJOR_GROUPS = ['ch', 'sh', 'ub', 'gl', 'qd', 'hm', 'ab'];

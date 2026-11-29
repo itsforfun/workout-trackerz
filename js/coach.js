@@ -197,6 +197,267 @@ function lighterKg(ex, kg, factor) {
     return formatNum(Math.max(step, Math.round((parseFloat(kg) * factor) / step) * step));
 }
 
+// ── Top-up (v3.4): no muscle left behind ──
+// When a missed or trimmed session leaves a major muscle short of what this week would have given it had the
+// rotation been followed (capped at 10 sets), today's session offers one extra set on an exercise that trains it.
+// Monday to Sunday; done sessions count by the share of their sets actually done; the sessions still to come are
+// simulated with the real rotation, so a catch-up week is forecast correctly. Offered, never forced; once per muscle
+// per week and program; +1 set per exercise, +2 per muscle at most; used once; quiet in deload weeks, on a low
+// check-in, before a full first round, and never on top of the stall ladder's extra set.
+// Weekly sets matter more than which day a muscle is trained (Schoenfeld 2019).
+const TOPUP_CAP = 10;
+
+// Lifting sessions a week: the program's week plan (its own or the suggested one), else one per day of the rotation
+function sessionsPerWeek(prog) {
+    const plan = weekPlanOf(prog);
+    const n = plan ? Object.values(plan).filter(v => typeof v === 'number').length : 0;
+    return n || prog.days.length;
+}
+
+function sessionMuscleSets(prog, day, share = 1) {
+    return scanSets(prog.exercises.filter(ex => ex.day === day).map(ex => [ex.name, getPrescription(ex).sets * share]));
+}
+
+function addSets(total, sets) {
+    Object.entries(sets).forEach(([g, n]) => { total[g] = (total[g] || 0) + n; });
+    return total;
+}
+
+// Sets per muscle from the next `count` sessions the rotation would give after `history`
+function simulateSessions(prog, history, count, date) {
+    const list = history.slice();
+    const total = {};
+    for (let k = 0; k < count; k++) {
+        const day = rotationState(list).next;
+        addSets(total, sessionMuscleSets(prog, day));
+        list.push({ type: 'workout', day, date });
+    }
+    return total;
+}
+
+// Sets per muscle done in these sessions: what was actually logged each day (swaps count as what was done); a
+// session with nothing logged per exercise (older saves) counts its planned sets times the share it finished
+function setsDoneIn(prog, sessions, from, to) {
+    const done = {};
+    const logged = loggedMuscleSets(from, to, currentProgram).byDate;
+    const counted = new Set();
+    sessions.forEach(s => {
+        // A deload or a low check-in trims sets on purpose: count that session as its full plan
+        if (s.deload || s.readiness === 'low') {
+            addSets(done, sessionMuscleSets(prog, s.day));
+            return;
+        }
+        if (logged[s.date]) {
+            if (!counted.has(s.date)) addSets(done, logged[s.date]);
+            counted.add(s.date);
+            return;
+        }
+        const planned = prog.exercises.filter(ex => ex.day === s.day).reduce((sum, ex) => sum + getPrescription(ex).sets, 0);
+        const share = planned && Number.isFinite(s.sets) ? Math.min(1, s.sets / planned) : 1;
+        addSets(done, sessionMuscleSets(prog, s.day, share));
+    });
+    return done;
+}
+
+// The muscles short this week, biggest gap first. Pure, so the rule can be checked on its own.
+function topUpCandidates({ done, upcoming, plan, todayMain, skip = {} }) {
+    return MAJOR_GROUPS
+        .filter(g => todayMain.includes(g) && !skip[g])
+        .map(g => ({ group: g, target: Math.min(TOPUP_CAP, plan[g] || 0), projected: (done[g] || 0) + (upcoming[g] || 0) }))
+        .filter(c => c.target >= 2 && c.target - c.projected >= 1)
+        .map(c => ({ ...c, gap: c.target - c.projected }))
+        .sort((a, b) => b.gap - a.gap);
+}
+
+// This week's top-up choices for the program on screen: { group: { added, used, dismissed, day, exIds, date } }
+function topUpStore(today = todayStr(), create = true) {
+    const monday = mondayOf(today);
+    const all = allData._topUp || (create ? (allData._topUp = {}) : {});
+    const byProgram = all[currentProgram] || (create ? (all[currentProgram] = {}) : {});
+    if (create) Object.keys(byProgram).forEach(k => { if (k < addDays(monday, -21)) delete byProgram[k]; });
+    return byProgram[monday] || (create ? (byProgram[monday] = {}) : {});
+}
+
+function topUpOffer(today = todayStr()) {
+    const prog = PROGRAMS[currentProgram];
+    if (!prog || isCardioProgram(prog) || prog.days.length < 2) return null;
+    const deload = deloadInfo();
+    if (deload && deload.active) return null;
+    const sessions = workoutSessions();
+    if (sessions.length < prog.days.length || sessions.some(s => s.date === today)) return null;
+    const store = topUpStore(today, false);
+    const pending = Object.entries(store).find(([, v]) => v && v.added && !v.used && v.date === today && v.day === todayDay);
+    if (pending) return { group: pending[0], exIds: pending[1].exIds, added: true };
+    const monday = mondayOf(today);
+    const before = sessions.filter(s => s.date < monday);
+    const thisWeek = sessions.filter(s => s.date >= monday && s.date <= today);
+    const perWeek = sessionsPerWeek(prog);
+    const daysLeft = Math.round((parseDate(addDays(monday, 6)) - parseDate(today)) / 864e5) + 1;
+    const remaining = Math.max(0, Math.min(perWeek - thisWeek.length, daysLeft));
+    if (!remaining) return null;
+    // What a week on rotation would have given, from where the week started
+    const natural = simulateSessions(prog, before, perWeek, monday);
+    const done = setsDoneIn(prog, thisWeek, monday, today);
+    const upcoming = simulateSessions(prog, sessions, remaining, today);
+    const todays = prog.exercises.filter(ex => ex.day === todayDay);
+    const todayMain = [...new Set(todays.flatMap(ex => exerciseMuscles(ex.name).main))];
+    const skip = Object.fromEntries(Object.entries(store).filter(([, v]) => v && (v.dismissed || v.used)));
+    const [best] = topUpCandidates({ done, upcoming, plan: natural, todayMain, skip });
+    if (!best) return null;
+    const exIds = todays
+        .filter(ex => exerciseMuscles(ex.name).main.includes(best.group) && !(getProgression(ex) || {}).extraSet)
+        .slice(0, best.gap >= 2 ? 2 : 1)
+        .map(ex => ex.id);
+    return exIds.length ? { group: best.group, exIds, added: false, gap: Math.max(1, Math.round(best.gap)) } : null;
+}
+
+function topUpText(offer) {
+    const prog = PROGRAMS[currentProgram];
+    const names = offer.exIds.map(id => (prog.exercises.find(ex => ex.id === id) || {}).name).filter(Boolean);
+    const group = MUSCLE_GROUPS.find(g => g.id === offer.group);
+    return { names: names.map(n => tr(n)).join(tr(' and ')), muscle: group ? tr(group.name) : offer.group };
+}
+
+function renderTopUp() {
+    const el = document.getElementById('todayTopUp');
+    if (!el) return;
+    const offer = topUpOffer();
+    if (!offer) { el.hidden = true; el.innerHTML = ''; return; }
+    const { names, muscle } = topUpText(offer);
+    el.hidden = false;
+    if (!offer.added) todayTip('topup');
+    el.innerHTML = offer.added
+        ? `<span class="tu-note"><span>Added</span> · ${escapeHtml(tr(`+1 set on ${names}`))}</span>`
+        : `<span class="tu-note">${escapeHtml(tr(offer.gap === 1 ? `${muscle}: 1 set behind this week` : `${muscle}: ${offer.gap} sets behind this week`))} · ${escapeHtml(tr(`+1 set on ${names}`))}</span>
+           <button class="tu-add" onclick="acceptTopUp()">Add it</button>
+           <button class="tu-skip" onclick="dismissTopUp()" aria-label="Not this week">×</button>`;
+}
+
+function acceptTopUp() {
+    const offer = topUpOffer();
+    if (!offer || offer.added) return;
+    haptic();
+    topUpStore()[offer.group] = { added: true, day: todayDay, exIds: offer.exIds, date: todayStr() };
+    scheduleSave();
+    renderTopUp();
+}
+
+function dismissTopUp() {
+    const offer = topUpOffer();
+    if (!offer) return;
+    haptic();
+    topUpStore()[offer.group] = { dismissed: true, date: todayStr() };
+    scheduleSave();
+    renderTopUp();
+}
+
+// Extra sets for an exercise in the workout starting now (beginWorkout). Only a top-up accepted today for this
+// session, used once; never on a low check-in (it stays unused, so it can be offered again).
+function topUpSets(ex, readiness, today = todayStr()) {
+    if (readiness && readiness.level === 'low') return 0;
+    const store = topUpStore(today, false);
+    const entry = Object.values(store).find(v => v && v.added && !v.used && v.date === today &&
+        v.day === ex.day && (v.exIds || []).includes(ex.id));
+    if (!entry) return 0;
+    entry.used = today;
+    scheduleSave();
+    return 1;
+}
+
+// ── Balance check (v3.4): no muscle left behind over time ──
+// Two quiet signals on Today's coach card (and the weekly recap): a major muscle the program trains that hasn't been
+// trained for 10+ days while you keep training, and one that came up short in at least two of the last three weeks
+// you trained (under 80% of what the rotation would have given it for that week's number of sessions, capped at 10).
+const BEHIND_DAYS = 10;
+
+// Sets per muscle the program plans in a full week on rotation (any starting point)
+function plannedWeekSets(prog) {
+    return simulateSessions(prog, [], sessionsPerWeek(prog), todayStr());
+}
+
+// The program day that trains a muscle most (for "Legs trains it")
+function dayFor(prog, group) {
+    let best = null;
+    let most = 0;
+    prog.days.forEach((_, d) => {
+        const n = sessionMuscleSets(prog, d)[group] || 0;
+        if (n > most) { most = n; best = d; }
+    });
+    return best;
+}
+
+function muscleLeftBehind(today = todayStr()) {
+    const prog = PROGRAMS[currentProgram];
+    if (!prog || isCardioProgram(prog)) return null;
+    const sessions = workoutSessions();
+    if (sessions.length < prog.days.length || sessions[sessions.length - 1].date < addDays(today, -4)) return null;
+    const windowStart = addDays(today, -90);
+    const last = {};
+    Object.entries(loggedMuscleSets(windowStart, today).mainByDate).forEach(([date, groups]) => {
+        Object.entries(groups).forEach(([g, n]) => { if (n >= 1 && (!last[g] || date > last[g])) last[g] = date; });
+    });
+    const plan = plannedWeekSets(prog);
+    const since = sessions[0].date > windowStart ? sessions[0].date : windowStart;
+    // The threshold follows your real pace: twice a week on a three-day program, Legs comes round every ~10 days
+    // anyway, so the line waits longer (about two weeks); at the planned pace it's 10 days
+    const pace = Math.max(1, sessions.filter(x => x.date > addDays(today, -28)).length / 4);
+    const threshold = Math.max(BEHIND_DAYS, Math.ceil(prog.days.length * 7 / pace) + 3);
+    const behind = MAJOR_GROUPS
+        .filter(g => (plan[g] || 0) >= 2)
+        .map(g => ({ group: g, days: daysBetween(last[g] || since, today) }))
+        .filter(x => x.days >= threshold)
+        .sort((a, b) => b.days - a.days)[0];
+    const day = behind ? dayFor(prog, behind.group) : null;
+    return behind && day !== null ? { ...behind, day } : null;
+}
+
+function chronicShortfall(today = todayStr()) {
+    const prog = PROGRAMS[currentProgram];
+    if (!prog || isCardioProgram(prog)) return null;
+    const sessions = workoutSessions();
+    const short = {};
+    let weeks = 0;
+    for (let k = 1; k <= 3; k++) {
+        const monday = addDays(mondayOf(today), -7 * k);
+        const sunday = addDays(monday, 6);
+        const inWeek = sessions.filter(s => s.date >= monday && s.date <= sunday);
+        const before = sessions.filter(s => s.date < monday);
+        // A week off isn't an imbalance, and neither is a deload week
+        if (!inWeek.length || before.length < prog.days.length || inWeek.some(s => s.deload)) continue;
+        weeks++;
+        // Compare with what the rotation would have given for the sessions actually done that week: training less
+        // often isn't an imbalance, dodging the same session or cutting the same muscles is
+        const natural = simulateSessions(prog, before, inWeek.length, monday);
+        const done = setsDoneIn(prog, inWeek, monday, sunday);
+        MAJOR_GROUPS.forEach(g => {
+            const target = Math.min(TOPUP_CAP, natural[g] || 0);
+            if (target >= 2 && (done[g] || 0) < target * 0.8) short[g] = (short[g] || 0) + 1;
+        });
+    }
+    if (weeks < 2) return null;
+    const worst = Object.entries(short).filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1])[0];
+    const day = worst ? dayFor(prog, worst[0]) : null;
+    return worst && day !== null ? { group: worst[0], short: worst[1], weeks, day } : null;
+}
+
+function muscleName(group) {
+    const g = MUSCLE_GROUPS.find(m => m.id === group);
+    return g ? tr(g.name) : group;
+}
+
+// Neutral wording, no blame and no pronoun (muscle names are plural in French); the day is a button on the card
+function balanceText(kind, info) {
+    return kind === 'behind'
+        ? tr(`${muscleName(info.group)}: last trained ${info.days} days ago`)
+        : tr(`${muscleName(info.group)}: under plan ${info.short} of the last ${info.weeks} weeks`);
+}
+
+// The coach card's button: open that program day on Today
+function balanceAction(info) {
+    const prog = PROGRAMS[currentProgram];
+    return { label: `${tr(prog.days[info.day])} ›`, onclick: `selectTodayDay(${info.day})` };
+}
+
 // ── Catch-up: on a cardio or rest day, offer the lifting day missed earlier this week ──
 function missedLiftDay() {
     const prog = PROGRAMS[currentProgram];
@@ -371,6 +632,24 @@ const COACH_SCIENCE = [
         refs: [
             ['American College of Sports Medicine. Med Sci Sports Exerc. 2009;41(3):687–708.', 'American College of Sports Medicine position stand. Progression models in resistance training for healthy adults'],
             ['Schoenfeld BJ, Grgic J, Ogborn D, Krieger JW. J Strength Cond Res. 2017;31(12):3508–3523.', 'Strength and Hypertrophy Adaptations Between Low- vs. High-Load Resistance Training: A Systematic Review and Meta-analysis'],
+        ],
+    },
+    {
+        title: 'Missed sessions',
+        rule: 'If you do a later session first, the one you skipped comes next (B instead of A → A, then C). If a missed or shortened session leaves a muscle short of what your program plans for it this week (up to 10 sets), its next session offers one extra set, which you can add or skip.',
+        why: 'When the total weekly sets are the same, training a muscle once or several times a week builds about the same amount of muscle, so what matters after a missed day is getting the week’s sets back, not the exact day.',
+        note: 'Doing the skipped session next is a coaching convention, not a tested rule. The extra set is capped (one per exercise, two per muscle) and never offered in a deload week or on a low check-in, so catching up doesn’t pile on fatigue.',
+        refs: [
+            ['Schoenfeld BJ, Grgic J, Krieger J. J Sports Sci. 2019;37(11):1286–1295.', 'How many times per week should a muscle be trained to maximize muscle hypertrophy? A systematic review and meta-analysis of studies examining the effects of resistance training frequency', '10.1080/02640414.2018.1555906'],
+        ],
+    },
+    {
+        title: 'Balance over time',
+        rule: 'If a muscle your program trains goes 10 days or more without any work while you keep training, or falls under 80% of its usual weekly sets in two of the last three weeks you trained, the coach card says so once, with the session that trains it.',
+        why: 'Muscle growth follows the weekly number of hard sets a muscle gets. A muscle that keeps missing out (skipped leg days, a session always cut short, an exercise swapped for something easier) slowly falls behind the rest of the program.',
+        note: 'The 10 days and the 80% are coaching conventions, chosen to catch a pattern rather than one off week. Swapped exercises count for the muscles they actually train.',
+        refs: [
+            ['Schoenfeld BJ, Ogborn D, Krieger JW. J Sports Sci. 2017;35(11):1073–1082.', 'Dose-response relationship between weekly resistance training volume and increases in muscle mass: A systematic review and meta-analysis', '10.1080/02640414.2016.1210197'],
         ],
     },
     {
@@ -617,12 +896,12 @@ function referenceLink(title, doi) {
     return doi ? `https://doi.org/${doi}` : `https://pubmed.ncbi.nlm.nih.gov/?term=${encodeURIComponent(title)}`;
 }
 
-function openScience() {
+function openScience(focus = '') {
     haptic();
     document.getElementById('scienceBody').innerHTML = `
         <p class="science-intro">Every rule the coach follows, why, and the research behind it. Where a number is a coaching judgement rather than a study result, it says so.</p>
         ${scienceSections().map(section => `
-            <details class="science-item${section.goal === userGoal() ? ' yours' : ''}"${section.goal === userGoal() ? ' open' : ''}>
+            <details class="science-item${section.goal === userGoal() ? ' yours' : ''}"${section.goal === userGoal() || section.title === focus ? ' open' : ''}${section.title === focus ? ' data-focus' : ''}>
                 <summary>${section.goal === userGoal() ? '<em class="science-yours">Your goal</em>' : ''}<span>${escapeHtml(section.title)}</span><small>${escapeHtml(section.rule)}</small></summary>
                 <p>${escapeHtml(section.why)}</p>
                 <p class="science-note">${escapeHtml(section.note)}</p>
@@ -633,6 +912,8 @@ function openScience() {
         <p class="science-disclaimer">General fitness guidance, not medical advice. If you have a health condition, an injury or pain, check with a doctor or physiotherapist before training.</p>
     `;
     document.getElementById('scienceModal').classList.add('active');
+    const target = focus && document.querySelector('#scienceBody [data-focus]');
+    if (target) setTimeout(() => target.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250);
 }
 
 function closeScience() {
@@ -662,6 +943,19 @@ function coachInsight() {
     if (daysOff !== null && daysOff >= 5) {
         return { key: 'layoff', icon: 'lift', text: `${daysOff} days since your last workout. ${prog.days[getNextDay()]} is ready when you are.` };
     }
+    // Balance: a muscle left behind, or one that keeps ending weeks under plan. Never about the muscle today's top-up
+    // already covers, and the shortfall not again once this week's recap has said it.
+    const topUp = !restDay ? topUpOffer() : null;
+    const covered = g => topUp && topUp.group === g;
+    const behind = !restDay && muscleLeftBehind();
+    if (behind && !covered(behind.group)) {
+        return { key: `behind-${behind.group}`, icon: 'lift', text: balanceText('behind', behind), action: balanceAction(behind), science: 'Balance over time' };
+    }
+    const recapSaid = allData._recapSeen === addDays(mondayOf(todayStr()), -7);
+    const shortfall = !restDay && !recapSaid && chronicShortfall();
+    if (shortfall && !covered(shortfall.group)) {
+        return { key: `short-${shortfall.group}-${mondayOf(todayStr())}`, icon: 'lift', text: balanceText('short', shortfall), action: balanceAction(shortfall), science: 'Balance over time' };
+    }
     if (stats.streak >= 2 && stats.thisWeek === 0 && (weekday === 5 || weekday === 6 || weekday === 0)) {
         return { key: 'streak', icon: 'streak', text: `Your ${stats.streak}-week streak ends Sunday. One workout this weekend keeps it alive.` };
     }
@@ -681,21 +975,27 @@ function renderInsight() {
     const insight = coachInsight();
     let dismissed = '';
     try { dismissed = localStorage.getItem(insightDismissKey()) || ''; } catch (e) { /* private mode */ }
-    if (!insight || dismissed === `${todayStr()}|${insight.key}`) {
+    if (!insight || dismissed === `${insightStamp(insight.key)}|${insight.key}`) {
         el.innerHTML = '';
         return;
     }
     el.innerHTML = `
         <div class="insight">
             <span class="insight-icon">${achievementIcon(insight.icon, 18)}</span>
-            <p>${escapeHtml(insight.text)}</p>
+            <p${insight.science ? ` class="tappable" onclick="openScience('${insight.science}')"` : ''}>${escapeHtml(insight.text)}</p>
+            ${insight.action ? `<button class="insight-act" onclick="${insight.action.onclick}">${escapeHtml(insight.action.label)}</button>` : ''}
             <button class="insight-close" onclick="dismissInsight('${insight.key}')" aria-label="Dismiss">×</button>
         </div>`;
 }
 
+// Balance lines are dismissed for the week (they say it once); everything else for the day
+function insightStamp(key) {
+    return /^(behind|short)-/.test(key) ? mondayOf(todayStr()) : todayStr();
+}
+
 function dismissInsight(key) {
     haptic();
-    try { localStorage.setItem(insightDismissKey(), `${todayStr()}|${key}`); } catch (e) { /* private mode */ }
+    try { localStorage.setItem(insightDismissKey(), `${insightStamp(key)}|${key}`); } catch (e) { /* private mode */ }
     renderInsight();
 }
 
@@ -828,6 +1128,7 @@ const COACH_TIPS = {
     badges: 'New: badges. The ones you’ve earned so far are waiting in the trophy room on Progress.',
     restday: 'Rest day. Recovery comes first; cardio is optional.',
     progress: 'Tap a lift to see its chart and your weekly log.',
+    topup: 'A missed or shortened session left a muscle behind. One extra set evens out the week.',
     move: 'Sitting a lot? Wander breaks remind you to walk for 10 minutes, and help your goal. Turn them on in Settings → Reminders.',
 };
 const tipQueue = [];
@@ -946,7 +1247,11 @@ function recapData(monday) {
         .map(b => `${BADGE_TIERS[b.tier - 1].name} ${(badgeTracks().find(t => t.id === b.track) || {}).name || ''}`)
         .concat(specialBadges().filter(sp => (allData._specials || {})[sp.id] >= monday && (allData._specials || {})[sp.id] <= sunday).map(sp => sp.name));
     const weakest = parts.reduce((a, b) => (b.ratio < a.ratio ? b : a));
-    const focus = weakest.ratio >= 0.9 ? 'Every part of your week was strong. Repeat it.' : RECAP_FOCUS[weakest.key];
+    // The balance line only when the week's training itself was mostly there; otherwise "train more" matters more
+    const lift = parts.find(p => p.key === 'lift');
+    const shortfall = (!lift || lift.ratio >= 0.67) && parts.every(p => p.ratio >= 0.5) ? chronicShortfall(addDays(monday, 7)) : null;
+    const focus = shortfall ? `${balanceText('short', shortfall)} · ${tr(PROGRAMS[currentProgram].days[shortfall.day])}`
+        : weakest.ratio >= 0.9 ? 'Every part of your week was strong. Repeat it.' : RECAP_FOCUS[weakest.key];
     const range = `${parseDate(monday).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' })} – ${parseDate(sunday).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' })}`;
     return { score, delta, workouts, target, cardio, stepAvg, records, badges, focus, range, xp: weekXp(monday) };
 }
@@ -1150,12 +1455,16 @@ async function planNudges() {
 
     if (prefs.workout) {
         if (prog.weekPlan) {
+            // The first planned day names what Today will show (the rotation, so a catch-up), later ones the plan
+            let first = true;
             for (let i = 0; i < 7; i++) {
                 const date = addDays(today, i);
-                const plan = prog.weekPlan[parseDate(date).getDay()];
-                if (typeof plan !== 'number' || allWorkoutDates().includes(date)) continue;
-                const count = prog.exercises.filter(ex => ex.day === plan).length;
-                add('workout', localTime(date, 8, 0), `${prog.days[plan]} today`, `${count} exercises are ready for you.${workoutBadgeTease()}`);
+                const planned = prog.weekPlan[parseDate(date).getDay()];
+                if (typeof planned !== 'number' || allWorkoutDates().includes(date)) continue;
+                const day = first ? getNextDay() : planned;
+                first = false;
+                const count = prog.exercises.filter(ex => ex.day === day).length;
+                add('workout', localTime(date, 8, 0), `${prog.days[day]} today`, `${count} exercises are ready for you.${workoutBadgeTease()}`);
             }
         } else {
             // Rolling programs: a nudge after two days off

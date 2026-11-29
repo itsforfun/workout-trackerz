@@ -2530,3 +2530,13 @@ body:has(.rest-bar.show.has-tale) #workoutScreen .workout-body { padding-bottom:
 .move-break-opts small { font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.08em; }
 .move-break-opts select.form-input { width:100%; min-width:0; font-size:1rem; padding:10px 26px 10px 10px; }
 .toggle-row small.suggested { color:var(--accent); }
+
+/* Top-up line under the session name (v3.4) */
+.topup-line { display:flex; align-items:center; gap:var(--s2); margin:6px 0 var(--s2); font-size:0.8rem; color:var(--text-muted); }
+.topup-line .tu-note { flex:1; min-width:0; }
+.topup-line .tu-note span { color:var(--accent); }
+.topup-line .tu-add { flex:none; padding:6px 12px; border:0; border-radius:999px; background:rgba(230,184,74,0.14); color:var(--accent); font:inherit; font-weight:600; cursor:pointer; }
+.topup-line .tu-skip { flex:none; width:28px; height:28px; border:0; border-radius:50%; background:transparent; color:var(--text-muted); font-size:1.1rem; cursor:pointer; }
+.insight .insight-act { flex:none; padding:6px 12px; border:0; border-radius:999px; background:rgba(230,184,74,0.14); color:var(--accent); font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; }
+.insight p.tappable, .focus-kicker.tappable { cursor:pointer; }
+.focus-kicker.tappable { text-decoration:underline dotted rgba(230,184,74,0.5); text-underline-offset:3px; }

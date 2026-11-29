@@ -282,6 +282,171 @@
         closeRecap();
     });
 
+    await check('Missed sessions: rounds bring a skipped session back, top-ups follow the program\'s own week', () => {
+        const savedProgram = currentProgram;
+        const sessions = metaFor('_sessions');
+        const saved = { ...sessions };
+        const S = (day, date = '2026-11-02') => ({ type: 'workout', day, date });
+        const next = list => rotationState(list).next;
+        try {
+            currentProgram = 'male';   // Forge: A, B, C
+            equal(next([]), 0, 'a new account starts at A');
+            const swapped = rotationState([S(1)]);
+            equal(swapped.next, 0, 'B done first: A comes next');
+            assert(swapped.catchUp, 'the skipped session is marked as a catch-up');
+            equal(next([S(1), S(0)]), 2, 'then C');
+            equal(next([S(0), S(1)]), 2, 'in order: C');
+            assert(!rotationState([S(0), S(1)]).catchUp, 'no catch-up when nothing was skipped');
+            // Twice a week on a three-day program: nothing expires, so C still comes
+            equal(next([S(0, '2026-11-02'), S(1, '2026-11-05')]), 2, 'two sessions a week still reach C');
+            equal(next([S(0), S(1), S(2)]), 0, 'a full round starts again at A');
+            equal(next([S(1), S(0), S(2)]), 0, 'a round done out of order also starts again in order');
+            equal(next([S(0), S(1), S(2), S(1)]), 0, 'skipping A in the next round brings it back');
+            // The owner's week: Push missed Monday, Pull Wednesday, Legs Friday, Push caught up next Monday
+            const prev = [S(0, '2026-11-23'), S(1, '2026-11-25'), S(2, '2026-11-27')];
+            equal(next(prev), 0, 'missing Monday: Push stays up next');
+            const pull = [...prev, S(1, '2026-12-02')];
+            equal(next(pull), 0, 'Pull done instead: Push is owed');
+            assert(rotationState(pull).catchUp, 'and shown as a catch-up');
+            equal(next([...pull, S(2, '2026-12-04')]), 0, 'Legs on Friday: Push still owed');
+            equal(next([...pull, S(2, '2026-12-04'), S(0, '2026-12-07')]), 1, 'after the Monday catch-up, Pull comes next (not Push again)');
+            equal(next([...pull, S(2, '2026-12-04'), S(0, '2026-12-07'), S(1, '2026-12-09')]), 2, 'then Legs: the week is back in order');
+            currentProgram = 'hearth';   // home A/B alternation
+            equal(next([S(0), S(1), S(0)]), 1, 'A/B alternation stays intact');
+            currentProgram = 'maleTotalBody';   // Anvil: one session
+            equal(topUpOffer(), null, 'one-session programs never get a top-up');
+            assert(weekPlanOf(PROGRAMS.skadi) === PROGRAMS.skadi.weekPlan, 'fixed-weekday programs keep their own week');
+            // The top-up rule: short of the program's own week (capped at 10), biggest gap first; full weeks stay quiet
+            const c = topUpCandidates({ done: { ch: 3 }, upcoming: { ch: 6, sh: 8 }, plan: { ch: 12, sh: 8, ab: 3 }, todayMain: ['ch', 'sh', 'ab'] });
+            equal(c.map(x => x.group).join(), 'ab,ch', 'abs 3 short, chest 1 short (target capped at 10), shoulders on track');
+            equal(topUpCandidates({ done: { ch: 4 }, upcoming: { ch: 8 }, plan: { ch: 12 }, todayMain: ['ch'] }).length, 0, 'a week on plan offers nothing');
+            equal(topUpCandidates({ done: {}, upcoming: {}, plan: { ab: 1 }, todayMain: ['ab'] }).length, 0, 'muscles the program barely trains are never topped up');
+            equal(topUpCandidates({ done: {}, upcoming: {}, plan: { ch: 9 }, todayMain: ['ch'], skip: { ch: { dismissed: true } } }).length, 0, 'once per muscle per week');
+            assert(COACH_SCIENCE.some(sec => sec.title === 'Missed sessions'), 'How the coach works explains it');
+            // The real offer, on fixed dates (week of Mon 30 Nov – Sun 6 Dec 2026)
+            const savedDay = todayDay;
+            const savedTopUp = allData._topUp;
+            try {
+                allData._topUp = {};
+                // Home A/B program, a normal B A B week: nothing missed, nothing offered
+                currentProgram = 'hearth';
+                sessions.hearth = [S(0, '2026-11-23'), S(1, '2026-11-25'), S(0, '2026-11-27'), S(1, '2026-11-30')];
+                todayDay = getNextDay();
+                equal(topUpOffer('2026-12-02'), null, 'a normal week on an alternating program offers nothing');
+                // Forge catch-up week: B on Monday, A today, C still to come; nothing is short
+                currentProgram = 'male';
+                sessions.male = [S(0, '2026-11-23'), S(1, '2026-11-25'), S(2, '2026-11-27'), S(1, '2026-11-30')];
+                todayDay = getNextDay();
+                equal(todayDay, 0, 'A comes back after B was done first');
+                equal(topUpOffer('2026-12-02'), null, 'a catch-up week on track offers nothing');
+                // Wayfarer (full body): nothing done all week, Sunday is the last chance → a real gap
+                currentProgram = 'fullBody3';
+                sessions.fullBody3 = [S(0, '2026-11-23'), S(1, '2026-11-25'), S(2, '2026-11-27')];
+                todayDay = getNextDay();
+                const offer = topUpOffer('2026-12-06');
+                assert(offer && !offer.added && offer.exIds.length >= 1 && offer.exIds.length <= 2, 'a real gap offers one set on one or two exercises');
+                topUpStore('2026-12-06')[offer.group] = { added: true, day: todayDay, exIds: offer.exIds, date: '2026-12-06' };
+                assert(topUpOffer('2026-12-06').added, 'Today shows it as added');
+                const ex = PROGRAMS.fullBody3.exercises.find(e => e.id === offer.exIds[0]);
+                equal(topUpSets(ex, { level: 'low' }, '2026-12-06'), 0, 'never on a low check-in');
+                equal(topUpSets(ex, null, '2026-12-06'), 1, 'the workout gets the extra set');
+                equal(topUpSets(ex, null, '2026-12-06'), 0, 'and only once');
+                const after = topUpOffer('2026-12-06');
+                assert(!after || after.group !== offer.group, 'a used top-up is not offered again that week');
+                currentProgram = 'male';
+                assert(!Object.keys(topUpStore('2026-12-06', false)).length, 'top-ups are kept per program');
+            } finally {
+                todayDay = savedDay;
+                allData._topUp = savedTopUp;
+            }
+        } finally {
+            currentProgram = savedProgram;
+            Object.keys(sessions).forEach(k => delete sessions[k]);
+            Object.assign(sessions, saved);
+        }
+    });
+
+    await check('Balance over time: swaps count for what they train, a muscle left behind or chronically short is named', () => {
+        const savedProgram = currentProgram;
+        const sessions = metaFor('_sessions');
+        const savedSessions = { ...sessions };
+        const savedMale = allData.male;
+        try {
+            currentProgram = 'male';
+            const forge = PROGRAMS.male;
+            const dayEx = d => forge.exercises.filter(ex => ex.day === d);
+            const S = (day, date) => ({ type: 'workout', day, date });
+            const log = (data, ex, week, date, n = getPrescription(ex).sets) => {
+                data[ex.id] = data[ex.id] || {};
+                data[ex.id][week] = { kg: '40', sets: Array.from({ length: n }, () => ({ kg: '40', reps: '8' })), date };
+            };
+            // A swap logged under its own id counts for the exercise actually done
+            allData.male = { 'db-bench~machine-chest-press': { 0: { kg: '50', sets: [{ kg: '50', reps: '8' }, { kg: '50', reps: '8' }], date: '2026-12-08' } } };
+            equal(loggedExerciseName(forge, 'db-bench~machine-chest-press', allData.male['db-bench~machine-chest-press'][0]), 'Machine Chest Press', 'an older swap is found from its id');
+            assert((loggedMuscleSets('2026-12-07', '2026-12-13', 'male').sets.ch || 0) >= 2, 'its sets count for the chest');
+            allData.male['db-bench~my-own-press'] = { 0: { kg: '50', sets: [{ kg: '50', reps: '8' }], date: '2026-12-08', name: 'Incline DB Press' } };
+            equal(loggedExerciseName(forge, 'db-bench~my-own-press', allData.male['db-bench~my-own-press'][0]), 'Incline DB Press', 'a saved swap name wins');
+            // Legs left behind: push and pull this week, legs 12 days ago
+            allData.male = {};
+            dayEx(2).forEach(ex => log(allData.male, ex, 0, '2026-11-28'));
+            dayEx(0).forEach(ex => log(allData.male, ex, 1, '2026-12-08'));
+            dayEx(1).forEach(ex => log(allData.male, ex, 1, '2026-12-09'));
+            // Training three times a week, but every session since 28 Nov skipped legs
+            sessions.male = [S(0, '2026-11-17'), S(1, '2026-11-19'), S(2, '2026-11-21'), S(0, '2026-11-24'), S(1, '2026-11-26'), S(2, '2026-11-28'),
+                S(0, '2026-12-01'), S(1, '2026-12-03'), S(0, '2026-12-05'), S(0, '2026-12-08'), S(1, '2026-12-09')];
+            const behind = muscleLeftBehind('2026-12-10');
+            assert(behind && ['qd', 'hm', 'gl'].includes(behind.group), `a leg muscle is named (got ${behind && behind.group})`);
+            equal(behind.days, 12, '12 days without training');
+            equal(behind.day, 2, 'and the Legs session is suggested');
+            assert(/last trained 12 days ago|dernière séance il y a 12 jours/.test(balanceText('behind', behind)), 'one plain, neutral line on the coach card');
+            assert(balanceAction(behind).onclick === 'selectTodayDay(2)', 'with a button that opens Legs');
+            equal(muscleLeftBehind('2026-11-29'), null, 'nothing to say right after legs day');
+            // A new 12-week cycle archives the log: the recent past still counts
+            const archived = allData.male;
+            allData._archive = { ...(allData._archive || {}), male: [{ start: '2026-11-01', end: '2026-12-08', data: archived }] };
+            allData.male = {};
+            equal(muscleLeftBehind('2026-11-29'), null, 'a new cycle does not make every muscle look untrained');
+            allData.male = archived;
+            delete allData._archive.male;
+            // Twice a week on a three-day program: Legs comes round slowly, so the line waits longer
+            sessions.male = [S(0, '2026-11-03'), S(1, '2026-11-06'), S(2, '2026-11-10'), S(0, '2026-11-13'), S(1, '2026-11-17'), S(2, '2026-11-20'), S(0, '2026-11-24'), S(1, '2026-11-27')];
+            allData.male = {};
+            dayEx(2).forEach(ex => log(allData.male, ex, 0, '2026-11-20'));
+            dayEx(0).forEach(ex => log(allData.male, ex, 1, '2026-11-24'));
+            dayEx(1).forEach(ex => log(allData.male, ex, 1, '2026-11-27'));
+            equal(muscleLeftBehind('2026-11-30'), null, 'ten days between leg days at two sessions a week is normal');
+            // Legs short three weeks running (push and pull done, legs skipped)
+            allData.male = {};
+            sessions.male = [S(0, '2026-11-02'), S(1, '2026-11-04'), S(2, '2026-11-06')];
+            [['2026-11-16', '2026-11-18'], ['2026-11-23', '2026-11-25'], ['2026-11-30', '2026-12-02']].forEach(([mon, wed], k) => {
+                sessions.male.push(S(0, mon), S(1, wed));
+                dayEx(0).forEach(ex => log(allData.male, ex, k, mon));
+                dayEx(1).forEach(ex => log(allData.male, ex, k, wed));
+            });
+            const short = chronicShortfall('2026-12-10');
+            assert(short && ['qd', 'hm', 'gl', 'ab'].includes(short.group), `a legs-day muscle keeps coming up short (got ${short && short.group})`);
+            assert(short.short >= 2, 'in at least two of the last three weeks');
+            sessions.male = sessions.male.map(x => x.date < '2026-11-29' && x.date > '2026-11-15' ? { ...x, deload: true } : x);
+            equal(chronicShortfall('2026-12-10'), null, 'deload weeks are not short weeks');
+            // Rotating through sessions (twice a week) is not an imbalance: each muscle misses out once at most
+            allData.male = {};
+            sessions.male = [S(0, '2026-11-02'), S(1, '2026-11-04'), S(2, '2026-11-06')];
+            [[0, 1], [2, 0], [1, 2]].forEach(([a, b], k) => {
+                const mon = addDays('2026-11-16', 7 * k), wed = addDays(mon, 2);
+                sessions.male.push(S(a, mon), S(b, wed));
+                dayEx(a).forEach(ex => log(allData.male, ex, 2 * k, mon));
+                dayEx(b).forEach(ex => log(allData.male, ex, 2 * k + 1, wed));
+            });
+            equal(chronicShortfall('2026-12-10'), null, 'two sessions a week in rotation is not flagged');
+            assert(COACH_SCIENCE.some(sec => sec.title === 'Balance over time'), 'How the coach works explains it');
+        } finally {
+            currentProgram = savedProgram;
+            allData.male = savedMale;
+            Object.keys(sessions).forEach(k => delete sessions[k]);
+            Object.assign(sessions, savedSessions);
+        }
+    });
+
     await check('Wander breaks: off by default, weekdays in work hours, suggested for some goals', async () => {
         const realAlerts = window.restAlertsOn;
         const realFrom = sb.from;
