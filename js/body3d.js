@@ -1,7 +1,7 @@
 // ── Turning 3D body, on Today since v2.4 (v1.93) ──
-// models/body.glb is built by tools/build-body.py from BodyParts3D (© DBCLS, CC BY 4.0): one mesh per Odyr
-// muscle group ('g_ch' …; abs and lats are fitted shapes, BodyParts3D has neither), 'rest' for other muscles
-// and 'bone' for the skeleton. Three.js and the model load
+// models/body.glb (male) and models/body-female.glb are a matched pair built by tools/build-body-pair.py with
+// MakeHuman/MPFB (CC0): one mesh per Odyr muscle group ('g_ch' …) and 'rest' for the skin outside them, with smooth
+// normals included. ('bone' is still styled if a model has one.) Three.js and the model load
 // only when Today shows the card; the flat body map stays underneath as the fallback (no WebGL, offline
 // before the first load, or an error). It turns slowly, can be dragged, pauses off screen, and stands still
 // under Reduce Motion. Tapping a muscle opens its exercises.
@@ -10,7 +10,7 @@ const THREE_URLS = [
     'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
     'https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js',
 ];
-// Male: BodyParts3D muscles. Female (v3.2): a MakeHuman figure with muscle-group regions (tools/build-body-female.py)
+// A matched pair since v3.3: same base body, same rules, same style (tools/build-body-pair.py)
 const BODY_MODELS = { m: 'models/body.glb', f: 'models/body-female.glb' };
 let threeLoading = null;
 let bodyModelLoading = {};   // one load per figure
@@ -68,8 +68,10 @@ function paintBody3d(weights) {
         const step = weights[group] || 0;
         const color = body3dColor(step);
         mesh.material.color.copy(color);
-        mesh.material.emissive.copy(color).multiplyScalar([0, 0.12, 0.3, 0.3][step]);
-        if (step === 3) mesh.material.emissive.add(new THREE.Color('#e6b84a').multiplyScalar(0.12));
+        // A little glow keeps each step readable on the shaded side; gold gets a soft sheen instead of a flat glow
+        mesh.material.emissive.copy(color).multiplyScalar([0, 0.12, 0.04, 0.22][step]);
+        mesh.material.metalness = step === 3 ? 0.12 : 0.08;
+        mesh.material.roughness = step === 3 ? 0.45 : 0.6;
         mesh.userData.weight = step;
     });
     body3d.dirty = true;
@@ -108,13 +110,21 @@ function buildBody3d(el, model, weights) {
     const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
     camera.position.set(0, 0.92, 4.1);
     camera.lookAt(0, 0.86, 0);
-    scene.add(new THREE.HemisphereLight(0xfff1d6, 0x1a1410, 0.75));
-    const key = new THREE.DirectionalLight(0xffe2a8, 0.9);
+    // Studio light (v3.3): warm key upper left, a weak fill from the right, and two ivory rim lights from behind
+    // so the figure's outline separates from the dark page even where nothing is trained yet
+    scene.add(new THREE.HemisphereLight(0xfff1d6, 0x1a1410, 0.45));
+    const key = new THREE.DirectionalLight(0xffe2a8, 0.72);
     key.position.set(-1.5, 2.5, 2.5);
     scene.add(key);
-    const rim = new THREE.DirectionalLight(0xe6b84a, 0.55);
-    rim.position.set(1.8, 1.2, -2.2);
+    const fill = new THREE.DirectionalLight(0xf3d9b0, 0.25);
+    fill.position.set(2.2, 1.0, 2.0);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xf0e0c0, 1.6);
+    rim.position.set(1.6, 2.2, -2.4);
     scene.add(rim);
+    const rim2 = new THREE.DirectionalLight(0xf0e0c0, 0.9);
+    rim2.position.set(-1.8, 1.4, -2.2);
+    scene.add(rim2);
 
     // Gold HUD base: two thin rings under the feet
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xe6b84a, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
@@ -132,7 +142,7 @@ function buildBody3d(el, model, weights) {
     const meshes = {};
     model.traverse(obj => {
         if (!obj.isMesh) return;
-        if (!obj.geometry.attributes.normal) obj.geometry.computeVertexNormals();   // the female figure ships smooth normals
+        if (!obj.geometry.attributes.normal) obj.geometry.computeVertexNormals();   // both figures ship smooth normals
         const name = obj.name || (obj.parent && obj.parent.name) || '';
         if (name === 'bone') {
             obj.material = new THREE.MeshStandardMaterial({ color: 0xefe6d6, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false });

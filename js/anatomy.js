@@ -234,7 +234,7 @@ function renderTodayBody(session = bodySession, restDay = bodyRestDay) {
         ${!rows.length ? '<span class="bh-empty">Nothing trained yet this week</span>' : ''}
         ${missing.length ? `<p class="bh-missing"><span>Not trained this week:</span> ${muscleList(missing)}</p>` : ''}
         <button class="mw-link" onclick="openExerciseLibrary()">Exercise library ›</button>`;
-    el.querySelector('.mw-credit').textContent = bodySex() === 'f' ? '3D figure: MakeHuman (CC0)' : '3D anatomy: BodyParts3D, © DBCLS, CC BY 4.0';
+    el.querySelector('.mw-credit').textContent = '3D figure: MakeHuman (CC0)';
     const legend = el.querySelector('.bh-legend');
     legend.innerHTML = bodyLegendHtml(mode);
     legend.classList.toggle('focused', !!bodyFocus);

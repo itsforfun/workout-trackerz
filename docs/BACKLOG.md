@@ -12,7 +12,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Item | What's left |
 |---|---|
 | Body colours in four steps (v3.1) | See it on the iPhone in daylight and with Settings → Accessibility → Colour Filters → Greyscale; ask a tester which muscle needs more work this week |
-| Female 3D body (v3.2) | Owner and a woman tester approve the renders before telling testers; see it on the iPhone (load time, both figures via Settings → Experience → Body figure). Later: the male body in the same smooth style if the two look mismatched |
+| Matched 3D pair (v3.3) | See both figures on the iPhone (Settings → Experience → Body figure); a woman tester approves the female figure; load time on mobile data. Ideas not built: Draco compression (~70% smaller files), a contour texture for more detail |
 | Wander breaks (v3.0) | Try a work day with it on: are 10-minute walks after 45 min realistic, do reminders land at bad times? Ask testers whether it feels helpful or nagging; watch weekday steps. Ideas from the coach not built yet: a "Desk days" option in profile setup, a walking-break Trial, a 2-minute desk mobility routine |
 | Database outage, Nov 2026 | Scheduler run log filled the database (1.6 GB). Project moved to Pro (Micro). Owner: run `supabase-cron-cleanup.sql` once; then rerun `tools/db-health-check.sql` in a week to confirm the log stays small |
 | Try without an account (v2.0) | Owner: Supabase → Authentication → Sign In / Providers → turn on "Allow anonymous sign-ins" (the button stays hidden until then); then try "Save your progress" once to confirm the email is added straight away |
@@ -23,7 +23,6 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Gold body scan on Today and the summary (v1.92) | See it on the iPhone |
 | Home programs Hearth and Hearthfire (v1.98) | Try a session at home; consider recommending them in "Our pick for you" when someone has no gym |
 | Prologue: the story of Odyr after sign-up (v1.95) | See it on the iPhone with a fresh account |
-| Turning 3D body on Progress (v1.93) | See it on the iPhone (speed, battery); male body only; abs and lats are fitted shapes (v1.94); female model candidate: CheRa on Sketchfab (CC BY), needs a Sketchfab sign-in to download |
 | Painted opening-screen backgrounds (Leonardo) | Parked 2026-11-11: women's hair doesn't match the knife style; API credits need a top-up |
 | Trophy room, design carried across the app, shorter quotes (v1.29–1.37) | See it on the iPhone |
 | French version (v1.35–1.36) | A native French speaker using it for a few days |
@@ -140,6 +139,10 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | 2.7 | Saga batch 2: a Trial on every stretch of road, Crossroads with three paths (Mountain, Coast, Forest), ten rune Relics on the journey map |
 | 2.8 | Saga batch 3: Sagas II and III with a full story to its ending, Freyja's letters after time off, weekly crew expeditions, Your Saga written from your own log |
 | 2.9 | Instant start: returning users open from the copy on their phone while the cloud updates in the background; steps remembered; 3D body waits until the app has settled |
+| 3.0 | Wander breaks: optional 10-minute walk reminders after each stretch of sitting, suggested for fat-loss, recomp and maintain goals |
+| 3.1 | Body colours in four clear steps (untrained, started, building, full) with tap-to-focus legend dots |
+| 3.2 | First female 3D figure and the Body figure setting (Automatic / Female / Male) |
+| 3.3 | Matched pair of 3D figures (male and female from one base body, same style): smooth borders, grooves, rounded muscle groups; BodyParts3D retired |
 | 1.82 | Sets per muscle on Progress: weekly hard sets per muscle against 10–20, with the source |
 | 1.81 | Stall ladder for every program: +1 rep, +1 set, slower tempo, drop set (isolation only), then a reset |
 | 1.80 | Odyr's Journal: a short story in Odyr's voice at every landmark, revealed line by line, read aloud by the phone's voice |

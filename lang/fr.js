@@ -2152,7 +2152,6 @@ I18N_PACKS.fr = {
         "Pair with the row. Feet on a chair, body in one line; backpack on once 15 is easy": "En duo avec le tirage. Pieds sur une chaise, corps aligné ; sac à dos quand 15 deviennent faciles",
         "Pair with the push-up. Doorway bar. Short of reps? Band-assisted, or a 3 s lowering from the top": "En duo avec les pompes. Barre de porte. Pas assez de répétitions ? Avec élastique d’assistance, ou descente de 3 s depuis le haut",
         "Body scan": "Analyse du corps",
-        "3D anatomy: BodyParts3D, © DBCLS, CC BY 4.0": "Anatomie 3D : BodyParts3D, © DBCLS, CC BY 4.0",
         "Your muscles this week, in 3D. Drag to turn, tap a muscle for its exercises.": "Tes muscles de la semaine, en 3D. Fais glisser pour tourner, touche un muscle pour ses exercices.",
         "Scan complete": "Analyse terminée",
         "+{#} more": "+{0} autres",

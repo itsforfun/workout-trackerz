@@ -507,8 +507,8 @@
             const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, view.getUint32(12, true))));
             const names = json.meshes.map(m => m.name);
             MUSCLE_GROUPS.forEach(g => assert(names.includes(`g_${g.id}`), `no ${figure} 3D mesh for ${g.name}`));
-            if (figure === 'm') assert(names.includes('bone'), 'no skeleton in the male 3D body');
-            assert(buf.byteLength < (figure === 'f' ? 1 : 2.5) * 1024 * 1024, `${figure} 3D body too heavy for a phone: ${Math.round(buf.byteLength / 1024)} KB`);
+            assert(names.includes('rest'), `no ${figure} skin outside the muscle groups`);
+            assert(buf.byteLength < 1024 * 1024, `${figure} 3D body too heavy for a phone: ${Math.round(buf.byteLength / 1024)} KB`);
         }
     });
 
