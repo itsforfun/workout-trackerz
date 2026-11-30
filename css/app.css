@@ -2574,3 +2574,8 @@ body:has(.rest-bar.show.has-tale) #workoutScreen .workout-body { padding-bottom:
 .hist-set small { min-width:38px; font-size:0.72rem; color:var(--text-muted); }
 .hist-none { color:var(--text-muted); font-size:0.85rem; }
 .hist-delete { display:block; margin:var(--s4) auto 0; padding:10px; border:0; background:none; color:var(--danger); font-family:var(--font-ui); font-size:0.85rem; cursor:pointer; }
+
+/* One-tap reminders (v4.2) */
+.remind-card { grid-template-columns:40px 1fr; margin-bottom:var(--s3); }
+.remind-actions { display:flex; flex-wrap:wrap; gap:var(--s2); margin-top:var(--s2); }
+.remind-actions .btn { padding:8px 16px; }

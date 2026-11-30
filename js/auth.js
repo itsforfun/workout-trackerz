@@ -201,6 +201,7 @@ async function saveGuestAccount(event) {
     }
     closeGuestSave();
     renderGuestCard();
+    renderRemindCards();
     loadSettingsForm();
     showToast('Progress saved. Log in with this email on any device.');
 }

@@ -1342,6 +1342,107 @@ function nudgePrefs() {
     return { workout: true, streak: true, steps: true, move: false, ...((userProfile && userProfile.nudges) || {}) };
 }
 
+// ── "Remind you on your training days?" (v4.2): one tap after the first workout ──
+// On the post-workout summary until answered (and at the bottom of Today, where the phone can be asked). It turns on
+// this phone's alerts and the training-day reminders only; steps, streaks and wander breaks stay a choice in Settings.
+// profile.remindAsked = 'yes' once accepted: a phone where alerts are off (a new one, or after logging out, which
+// releases them) is asked too. "Not now", or turning alerts off in Settings, counts for that phone only.
+const remindNoKey = () => `odyr_remind_no_${currentUser.id}`;
+function rememberRemindNo(no) {
+    try {
+        if (no) localStorage.setItem(remindNoKey(), '1');
+        else localStorage.removeItem(remindNoKey());
+    } catch (e) { /* private mode */ }
+}
+
+function remindState() {
+    if (!currentUser || !userProfile || !PROGRAMS[currentProgram] || !allWorkoutDates().length) return null;
+    try { if (localStorage.getItem(remindNoKey())) return null; } catch (e) { /* private mode */ }
+    if (restAlertsOn()) return null;
+    if (pushSupported()) return Notification.permission === 'denied' ? null : 'ask';
+    // iPhone in Safari: alerts need the Home Screen app, which keeps its own login (a guest without email would start over)
+    if (isIOS() && !isStandalone()) return isGuest() ? 'save' : 'install';
+    return null;
+}
+
+// "Mon · Wed · Fri" from the program's week ('' for programs without one)
+function trainingDaysText(prog = PROGRAMS[currentProgram]) {
+    const week = weekPlanOf(prog) || {};
+    const monday = mondayOf(todayStr());
+    return [0, 1, 2, 3, 4, 5, 6].map(i => addDays(monday, i)).filter(d => typeof week[parseDate(d).getDay()] === 'number')
+        .map(d => parseDate(d).toLocaleDateString(LOCALE, { weekday: 'short' })).join(' · ');
+}
+
+function remindCardHtml(state) {
+    const days = trainingDaysText();
+    const card = (title, text, buttons) => `
+        <div class="install-card remind-card">
+            <svg class="install-mark" aria-hidden="true"><use href="#odyrMark"/></svg>
+            <div class="install-text">
+                <strong>${title}</strong>
+                <span>${text}</span>
+                ${buttons ? `<div class="remind-actions">${buttons}</div>` : ''}
+            </div>
+        </div>`;
+    const no = '<button class="btn" onclick="declineReminders()">Not now</button>';
+    if (state === 'on') return card('Reminders are on', 'Change them any time in Settings.', '');
+    if (state === 'denied') return card('Notifications are blocked', 'Allow them for Odyr in your phone’s settings, then turn on Rest Alerts in Settings.', '');
+    if (state === 'save') return card('Want reminders on your training days?', 'They need Odyr on your Home Screen, which keeps its own login. Save your progress with an email first, so nothing is lost.',
+        `<button class="btn btn-primary" onclick="openGuestSave()">Save it</button>${no}`);
+    if (state === 'install') return card('Want reminders on your training days?', 'They need Odyr on your Home Screen: tap Share, then Add to Home Screen. Open it there, log in once, and we’ll ask again.', no);
+    return card(days ? 'Remind you on your training days?' : 'Remind you when a session is due?',
+        days ? `${days}, at 8 in the morning. Plus a ping when your rest is over.` : 'One morning message after two days off. Plus a ping when your rest is over.',
+        `<button class="btn btn-primary" onclick="acceptReminders(this)">Remind me</button>${no}`);
+}
+
+function renderRemindCards(forced = null) {
+    const state = forced || remindState();
+    document.querySelectorAll('[data-remind-card]').forEach(el => {
+        // Today has its own install and guest cards: only the question itself goes there
+        // (one card at a time down there)
+        const alone = !['installCard', 'guestCard'].some(id => document.getElementById(id).innerHTML);
+        const here = state && (el.dataset.remindCard === 'summary' || forced || (state === 'ask' && alone));
+        el.innerHTML = here ? remindCardHtml(state) : '';
+    });
+}
+
+async function acceptReminders(btn) {
+    haptic();
+    if (btn) btn.disabled = true;
+    const { state } = await subscribeToPush();
+    if (state === 'on') {
+        // Only what was asked for. Choices made earlier in Settings are kept, and so are the defaults of an account
+        // that already gets reminders on another phone (it has some planned)
+        const kept = userProfile.nudges || await hasPlannedReminders();
+        userProfile = { ...userProfile, remindAsked: 'yes', nudges: { ...(kept ? nudgePrefs() : { streak: false, steps: false, move: false }), workout: true } };
+        scheduleSave();
+        lastNudgePlan = '';
+        scheduleNudges();
+        renderNudgeSettings();
+        renderPushStatus();
+        renderRemindCards('on');
+        return;
+    }
+    if (state === 'denied') { renderRemindCards('denied'); return; }
+    if (btn) btn.disabled = false;
+    if (state === 'error') showToast('Could not turn on reminders. Try again from Settings.');
+}
+
+async function hasPlannedReminders() {
+    try {
+        const { data } = await sb.from('scheduled_pushes').select('kind').eq('user_id', currentUser.id).limit(1);
+        return !!(data && data.length);
+    } catch (e) {
+        return false;
+    }
+}
+
+function declineReminders() {
+    haptic();
+    rememberRemindNo(true);
+    renderRemindCards();
+}
+
 // Wander breaks (id "move"): a 10-minute walk after every `every` minutes of sitting, weekdays between start and end
 const MOVE_BREAK_MIN = 10;
 const MOVE_EVERY = [45, 60, 90];
@@ -1480,23 +1581,29 @@ async function planNudges() {
     };
 
     if (prefs.workout) {
-        if (prog.weekPlan) {
-            // The first planned day names what Today will show (the rotation, so a catch-up), later ones the plan
-            let first = true;
+        // Programs with their own weekdays; for the others the suggested week on Today, but only for people who said yes
+        // to "Remind you on your training days?" (v4.2), which names those days. Anyone else keeps the single nudge.
+        const week = prog.weekPlan || (userProfile.remindAsked === 'yes' ? weekPlanOf(prog) : null);
+        if (week) {
+            const doneThisWeek = new Set(workoutSessions().filter(s => s.date >= mondayOf(today)).map(s => s.date)).size;
+            const weekDone = doneThisWeek >= weeklyLiftTarget(prog);
             for (let i = 0; i < 7; i++) {
                 const date = addDays(today, i);
-                const planned = prog.weekPlan[parseDate(date).getDay()];
+                const planned = week[parseDate(date).getDay()];
                 if (typeof planned !== 'number' || allWorkoutDates().includes(date)) continue;
-                const day = first ? getNextDay() : planned;
-                first = false;
+                if (weekDone && mondayOf(date) === mondayOf(today)) continue;   // this week's workouts are done
+                // Finishing a workout plans again, so until then every reminder names what Today will show
+                const day = getNextDay();
                 const count = prog.exercises.filter(ex => ex.day === day).length;
-                add('workout', localTime(date, 8, 0), `${prog.days[day]} today`, `${count} exercises are ready for you.${workoutBadgeTease()}`);
+                add('workout', localTime(date, 8, 0), `${prog.days[day]} today`, `${count === 1 ? '1 exercise is' : `${count} exercises are`} ready for you.${workoutBadgeTease()}`);
             }
         } else {
             // Rolling programs: a nudge after two days off
             const last = workoutSessions().slice(-1)[0];
-            const date = last ? addDays(last.date, 3) : addDays(today, 1);
-            add('workout', localTime(date < today ? today : date, 8, 0), `${prog.days[getNextDay()]} is up next`, 'Two rest days done. Ready when you are.');
+            let date = last ? addDays(last.date, 3) : addDays(today, 1);
+            const lapsed = localTime(date, 8, 0) <= now;
+            if (lapsed) date = addDays(today, localTime(today, 8, 0) > now ? 0 : 1);   // never planned in the past
+            add('workout', localTime(date, 8, 0), `${prog.days[getNextDay()]} is up next`, lapsed ? 'Ready when you are.' : 'Two rest days done. Ready when you are.');
         }
     }
     if (prefs.streak) {

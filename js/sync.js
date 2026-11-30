@@ -253,6 +253,10 @@ async function refreshFromCloud() {
         // Changes on this phone since the last save: keep both sides
         allData = mergeWorkoutData(allData, remote);
         cloudAt = row.updated_at;
+        // Reminder choices made on another device hold when this phone's copy has none (its save would drop them)
+        ['nudges', 'remindAsked'].forEach(key => {
+            if (userProfile && row.profile && row.profile[key] !== undefined && userProfile[key] === undefined) userProfile = { ...userProfile, [key]: row.profile[key] };
+        });
         registerCustomPrograms();
         scheduleSave();
     } else {

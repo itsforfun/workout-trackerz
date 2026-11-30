@@ -1007,15 +1007,14 @@ function renderPushStatus() {
     if (langSelect) langSelect.value = LANGUAGES[storedLang()] ? storedLang() : '';
 }
 
-async function enableRestAlerts() {
-    haptic();
+// Asks for permission and registers this phone. Returns 'on', 'denied' (blocked), 'dismissed' or 'error'.
+// Must start from a tap: iPhone only shows the permission question then.
+async function subscribeToPush() {
     try {
         const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-            renderPushStatus();
-            return;
-        }
-        const registration = await navigator.serviceWorker.ready;
+        if (permission !== 'granted') return { state: permission === 'denied' ? 'denied' : 'dismissed' };
+        const registration = await Promise.race([navigator.serviceWorker.ready,
+            new Promise((_, reject) => setTimeout(() => reject(new Error('not ready yet, try again')), 8000))]);
         const subscription = await registration.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: base64UrlToBytes(VAPID_PUBLIC_KEY),
@@ -1030,11 +1029,21 @@ async function enableRestAlerts() {
         ));
         if (error) throw error;
         localStorage.setItem(pushKey(), '1');
-        showToast('Rest alerts on');
+        return { state: 'on' };
     } catch (error) {
         console.error('Rest alerts:', error);
-        showSettingsError('Could not turn on rest alerts: ' + (error.message || error));
+        return { state: 'error', error };
     }
+}
+
+async function enableRestAlerts() {
+    haptic();
+    const { state, error } = await subscribeToPush();
+    if (state === 'on') {
+        rememberRemindNo(false);
+        showToast('Rest alerts on');
+    }
+    if (state === 'error') showSettingsError('Could not turn on rest alerts: ' + (error.message || error));
     renderPushStatus();
 }
 
@@ -1053,6 +1062,7 @@ async function releasePushOnLogout() {
 }
 
 async function disableRestAlerts() {
+    rememberRemindNo(true);   // turned off on purpose: don't ask about reminders on this phone
     try {
         const registration = await navigator.serviceWorker.ready;
         const subscription = await registration.pushManager.getSubscription();

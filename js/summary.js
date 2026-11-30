@@ -8,6 +8,7 @@ let summaryOpen = false;
 function openSummary(summary) {
     lastSummary = summary;
     renderSummary(summary);
+    renderRemindCards();
     if (summary.leagues) playSummarySaga(summary.leagues.from, summary.leagues.to);
     showScreen('summary');
     playSound('complete');
@@ -52,6 +53,7 @@ function renderSummary(sm) {
             ${stat('Records', sm.records.length)}
         </div>
         ${sm.leagues ? summarySagaHtml(sm.leagues.from, sm.leagues.to) : ''}
+        <div data-remind-card="summary"></div>
         ${sm.records.length ? `
             <div class="section-head"><h3>New records</h3></div>
             <div class="sum-list">

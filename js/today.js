@@ -173,6 +173,7 @@ function renderToday() {
 
     renderTodayHero();
     renderInstallCard();
+    renderRemindCards();
     renderGuestCard();
     renderSagaCard();
     checkLandmarks();
@@ -697,7 +698,9 @@ function renderInstallCard() {
             <svg class="install-mark" aria-hidden="true"><use href="#odyrMark"/></svg>
             <div class="install-text">
                 <strong>Add Odyr to your Home Screen</strong>
-                <span>${ios
+                <span>${ios && isGuest() && allWorkoutDates().length
+                    ? 'Save your progress with an email first: the Home Screen app keeps its own login. Then tap Share, then Add to Home Screen.'
+                    : ios
                     ? 'Tap Share, then Add to Home Screen. Rest alerts, reminders and full screen work from there.'
                     : 'Install it for full screen, rest alerts and reminders.'}</span>
                 ${!ios ? '<button class="btn btn-primary install-btn" onclick="installOdyr()">Install</button>' : ''}

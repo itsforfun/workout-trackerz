@@ -1516,11 +1516,96 @@
         }
     });
 
+    await check('One-tap reminders: asked after the first workout, only what was asked for, on real training days', async () => {
+        const saved = { profile: userProfile, data: allData, prog: currentProgram, sb, N: window.Notification, offline: offlineMode, plan: lastNudgePlan };
+        const fns = ['pushSupported', 'restAlertsOn', 'subscribeToPush', 'isIOS', 'isStandalone', 'isGuest'];
+        const real = Object.fromEntries(fns.map(f => [f, window[f]]));
+        try {
+            localStorage.removeItem(remindNoKey());
+            currentProgram = 'male';
+            allData = { ...JSON.parse(JSON.stringify(saved.data)), _sessions: {} };
+            userProfile = { ...saved.profile };
+            delete userProfile.remindAsked; delete userProfile.nudges;
+            let alerts = false;
+            window.Notification = { permission: 'default' };
+            window.pushSupported = () => true;
+            window.restAlertsOn = () => alerts;
+            window.isGuest = () => false;
+            equal(remindState(), null, 'asked before the first workout');
+            allData._sessions = { male: [{ date: addDays(todayStr(), -1), day: 0, week: 0, type: 'workout', minutes: 40, sets: 9 }] };
+            equal(remindState(), 'ask', 'not asked after the first workout');
+            equal(trainingDaysText().split(' · ').length, 3, 'Forge trains three days');
+            renderRemindCards();
+            assert(document.querySelector('#page-today .remind-card'), 'no card on Today');
+            // Blocked: can't be asked. iPhone Safari: install steps; a guest saves first, so the login isn't lost
+            window.Notification = { permission: 'denied' };
+            equal(remindState(), null, 'asked although notifications are blocked');
+            window.pushSupported = () => false; window.isIOS = () => true; window.isStandalone = () => false;
+            equal(remindState(), 'install', 'no install steps in iPhone Safari');
+            window.isGuest = () => true;
+            equal(remindState(), 'save', 'a guest is sent to install without saving first');
+            window.isGuest = () => false; window.pushSupported = () => true; window.Notification = { permission: 'default' };
+            // Dismissing the system question keeps the card; yes turns on training days only
+            window.subscribeToPush = async () => ({ state: 'dismissed' });
+            await acceptReminders(null);
+            equal(remindState(), 'ask', 'dismissing the question counted as an answer');
+            window.subscribeToPush = async () => { alerts = true; return { state: 'on' }; };
+            const real2 = window.hasPlannedReminders; window.hasPlannedReminders = async () => false;
+            await acceptReminders(null);
+            window.hasPlannedReminders = real2;
+            clearTimeout(nudgeTimer); clearTimeout(saveTimer);
+            const p = nudgePrefs();
+            assert(p.workout && !p.streak && !p.steps && !p.move, 'one tap turned on more than training days');
+            equal(remindState(), null, 'asked again after yes');
+            // Real training days: Mon, Wed, Fri at 8, none in the past, in rotation order
+            const rows = [];
+            const q = { delete: () => q, eq: () => q, gt: () => q, insert: r => { rows.push(...r); return q; }, then: f => Promise.resolve({ error: null }).then(f) };
+            sb = { from: () => q }; offlineMode = false; lastNudgePlan = '';
+            await planNudges();
+            assert(rows.length >= 2 && rows.length <= 4, `${rows.length} reminders in a week`);
+            rows.forEach(r => {
+                const at = new Date(r.fire_at);
+                equal(r.kind, 'workout', 'kind');
+                assert([1, 3, 5].includes(at.getDay()) && at.getHours() === 8 && at > new Date(), `reminder at ${at}`);
+            });
+            rows.forEach(r => equal(r.title, rows[0].title, 'a reminder names a session Today would not show'));
+            // This week's workouts done: none left this week
+            const monday = mondayOf(todayStr());
+            const before = allData._sessions.male;
+            allData._sessions.male = [0, 1, 2].map(i => ({ date: addDays(monday, i), day: i, week: 0, type: 'workout', sets: 9 }));
+            rows.length = 0; lastNudgePlan = '';
+            await planNudges();
+            assert(rows.every(r => new Date(r.fire_at) >= parseDate(addDays(monday, 7))), 'a reminder after the week was done');
+            allData._sessions.male = before;
+            // Someone who never said yes keeps the single nudge on a program without its own weekdays
+            const yes = userProfile;
+            userProfile = { ...yes }; delete userProfile.remindAsked;
+            rows.length = 0; lastNudgePlan = '';
+            await planNudges();
+            assert(rows.filter(r => r.kind === 'workout').length <= 1, 'an existing user suddenly gets more reminders');
+            userProfile = yes;
+            // Logged out and back in (alerts released): asked again; declining there is remembered on this phone only
+            alerts = false;
+            equal(remindState(), 'ask', 'never asked again after logging back in');
+            declineReminders();
+            equal(remindState(), null, 'asked again after Not now');
+            equal(userProfile.remindAsked, 'yes', 'declining here changed the account\'s answer');
+        } finally {
+            clearTimeout(saveTimer); clearTimeout(nudgeTimer);
+            fns.forEach(f => { window[f] = real[f]; });
+            window.Notification = saved.N;
+            localStorage.removeItem(remindNoKey());
+            userProfile = saved.profile; allData = saved.data; currentProgram = saved.prog; sb = saved.sb; offlineMode = saved.offline; lastNudgePlan = saved.plan;
+            showScreen('app');
+            renderRemindCards();
+        }
+    });
+
     await check('Logging out releases this phone\'s rest alerts; turning them on claims the phone', async () => {
         localStorage.setItem(pushKey(), '1');
         await releasePushOnLogout();
         equal(localStorage.getItem(pushKey()), null, 'the old account still looks subscribed on this phone');
-        const src = enableRestAlerts.toString();
+        const src = subscribeToPush.toString();
         assert(src.includes("rpc('claim_push_subscription'"), 'alerts don\'t claim the phone\'s push address');
     });
 
