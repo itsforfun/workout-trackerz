@@ -71,7 +71,7 @@ function deloadInfo() {
 function checkDeload() {
     if (deloadInfo()) return;
     const prog = PROGRAMS[currentProgram];
-    const stalled = prog.exercises.filter(ex => !ex.assist && isStalled(ex.id)).length;
+    const stalled = prog.exercises.filter(ex => !ex.assist && ex.repLabel !== 's' && isStalled(ex.id)).length;
     const recent = workoutSessions().slice(-2);
     const efforts = recent.length === 2 ? recent.flatMap(s => s.efforts || []) : [];
     const grinding = efforts.length >= 6 && efforts.reduce((a, b) => a + b, 0) / efforts.length <= 0.75;
@@ -944,7 +944,7 @@ function coachInsight() {
     // A rest day stays a rest day: no lift advice while Today shows "Recover"
     const restDay = todayOffDay(prog) && !todayMode;
     // A lift stuck for 3+ sessions: say the ladder's next step for it
-    const stalled = !restDay && prog.exercises.find(ex => !ex.assist && stallLength(ex.id) >= 3);
+    const stalled = !restDay && prog.exercises.find(ex => !ex.assist && ex.repLabel !== 's' && stallLength(ex.id) >= 3);
     if (stalled) {
         const step = getProgression(stalled);
         return { key: `stall-${stalled.id}-${stallLength(stalled.id)}`, icon: 'record', text: `${name(stalled)} is stuck. ${step ? step.text : ''}`.trim() };

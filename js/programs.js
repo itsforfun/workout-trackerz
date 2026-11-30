@@ -418,7 +418,7 @@ function prescriptionText(ex) {
     const p = getPrescription(ex);
     if (!p.repMin) return `${p.sets} sets to failure (AMRAP)`;
     const reps = p.repMin === p.repMax ? p.repMin : `${p.repMin}–${p.repMax}`;
-    return `${p.sets} sets of ${reps}${ex.repLabel === 'm' ? 'm' : ' reps'}${ex.per ? ` per ${ex.per}` : ''}`;
+    return `${p.sets} sets of ${reps}${ex.repLabel === 'm' ? 'm' : ex.repLabel === 's' ? ' s' : ' reps'}${ex.per ? ` per ${ex.per}` : ''}`;
 }
 
 // "Cable Curls" in odd weeks, "Tricep Pressdown" in even weeks
@@ -455,6 +455,8 @@ function formatSetWeight(ex, kg) {
 //   retry → a set fell below the range: repeat the weight
 // Returns null when there are no sets logged yet.
 function getProgression(ex) {
+    // Holds (seconds) aren't loaded or progressed like reps: the target is simply the top of the range
+    if (ex.repLabel === 's') return null;
     const p = getPrescription(ex);
     const last = getLastSetsEntry(ex.id);
     if (!last) return null;

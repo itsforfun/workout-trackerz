@@ -80,15 +80,74 @@ function exerciseLibrary() {
     LIBRARY_BY_NAME.forEach(entry => {
         if (entry.unit === 'kg assist') return;
         const known = byName.get(entry.name);
-        if (known) known.equipment = entry.equipment;
-        else byName.set(entry.name, { name: entry.name, unit: entry.unit, equipment: entry.equipment, bar: entry.equipment === 'bb',
-            sets: 3, repMin: 8, repMax: 12, rest: entry.equipment === 'bb' ? 2.5 : 2, ...(entry.name.includes('Carry') ? { repLabel: 'm' } : {}) });
+        if (known) Object.assign(known, { equipment: entry.equipment, family: entry.family, focus: entry.focus });
+        else byName.set(entry.name, { name: entry.name, unit: entry.unit, equipment: entry.equipment, family: entry.family, focus: entry.focus,
+            bar: entry.equipment === 'bb' && !/plate|landmine|meadows|t-bar/i.test(entry.name),
+            ...(HOLD_EXERCISE.test(entry.name) ? { sets: 3, repMin: 20, repMax: 45, rest: 1, repLabel: 's' }
+                : { sets: 3, repMin: 8, repMax: 12, rest: entry.equipment === 'bb' ? 2.5 : 2 }),
+            ...(entry.name.includes('Carry') ? { repLabel: 'm' } : {}) });
     });
     byName.forEach(e => {
         if (!e.equipment) e.equipment = equipmentFor(e.name);
+        if (!e.family) e.family = familyForMove(guideMove(e.name));
         e.muscles = exerciseMuscles(e.name);
     });
     return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Program exercises that aren't in the library join the family whose first exercise moves the same way
+function familyForMove(move) {
+    if (!familyForMove.map) {
+        familyForMove.map = {};
+        LIBRARY_FAMILIES.forEach(([id, , list]) => list.forEach(([name]) => {
+            const m = guideMove(name);
+            if (m && !familyForMove.map[m]) familyForMove.map[m] = id;
+        }));
+    }
+    return familyForMove.map[move] || '';
+}
+
+// Library order (most common first) inside a family; exercises from programs only come after
+function familyRank(name) {
+    if (!familyRank.map) familyRank.map = new Map(LIBRARY.map(([n], i) => [n, i]));
+    return familyRank.map.has(name) ? familyRank.map.get(name) : 1e6;
+}
+
+// ── Search: ignores case, accents, hyphens and plurals; knows the usual short names ──
+const SEARCH_ALIASES = {
+    db: 'dumbbell', dumbell: 'dumbbell', bb: 'barbell', kb: 'kettlebell', rdl: 'romanian deadlift', sldl: 'stiff leg deadlift',
+    ohp: 'overhead press', pullup: 'pull up', chinup: 'chin up', pushup: 'push up', situp: 'sit up', skullcrusher: 'skull crusher',
+    bss: 'bulgarian split squat', ghr: 'glute ham raise', dl: 'deadlift',
+};
+function searchWords(text) {
+    return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+        .map(w => w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w)
+        .flatMap(w => (SEARCH_ALIASES[w] || w).split(' '));
+}
+function oneEditApart(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+        if (a[i] === b[j]) { i++; j++; continue; }
+        if (++edits > 1) return false;
+        if (a.length > b.length) i++;
+        else if (b.length > a.length) j++;
+        else { i++; j++; }
+    }
+    return edits + (a.length - i) + (b.length - j) <= 1;
+}
+// One wrong, missing, extra or swapped letter ("bulgarain")
+function nearWord(q, w) {
+    if ([-1, 0, 1].some(d => oneEditApart(q, w.slice(0, q.length + d)))) return true;
+    const p = w.slice(0, q.length);
+    const diff = [...q].map((c, i) => c !== p[i] ? i : -1).filter(i => i >= 0);
+    return diff.length === 2 && diff[1] === diff[0] + 1 && q[diff[0]] === p[diff[1]] && q[diff[1]] === p[diff[0]];
+}
+// Every word typed starts a word of the name (English or French); `loose` allows one wrong letter in longer words
+function matchesSearch(entry, query, loose) {
+    const words = [...searchWords(entry.name), ...searchWords(tr(entry.name)), ...searchWords(FAMILY_NAMES[entry.family] || ''), ...searchWords(tr(FAMILY_NAMES[entry.family] || ''))];
+    return query.every(q => words.some(w => w.startsWith(q) || (loose && q.length >= 5 && nearWord(q, w))));
 }
 
 // Equipment for exercises that came from programs but aren't in the library list
@@ -278,7 +337,10 @@ function deleteCustomProgram() {
 }
 
 // ── Exercise library: picks exercises for the builder, or browses on its own (from Progress) ──
-let pickerMode = 'pick';      // 'pick' adds to a builder day, 'browse' opens the guide
+let pickerMode = 'pick';      // 'pick' adds to a builder day, 'browse' opens the guide, 'swap' swaps a workout exercise
+let pickerOpenFamilies = new Set();   // families unfolded in the list
+let pickerSwapSlot = null;
+let pickerFound = [];         // every exercise that fits the filters, in list order
 let pickerGroup = '';         // muscle group filter
 let pickerEquipment = '';     // equipment filter
 
@@ -296,7 +358,8 @@ function openLibrarySheet(mode, group) {
     pickerMode = mode;
     pickerGroup = group;
     pickerEquipment = '';
-    document.getElementById('pickerTitle').textContent = mode === 'pick' ? 'Add exercise' : 'Exercise library';
+    pickerOpenFamilies = new Set();
+    document.getElementById('pickerTitle').textContent = mode === 'pick' ? 'Add exercise' : mode === 'swap' ? 'Swap exercise' : 'Exercise library';
     document.getElementById('pickerCustomForm').style.display = mode === 'pick' ? '' : 'none';
     document.getElementById('pickerSearch').value = '';
     document.getElementById('pickerCustom').value = '';
@@ -320,33 +383,75 @@ function closePicker() {
     document.getElementById('pickerModal').classList.remove('active');
 }
 
+function togglePickerFamily(id) {
+    haptic();
+    if (pickerOpenFamilies.has(id)) pickerOpenFamilies.delete(id);
+    else pickerOpenFamilies.add(id);
+    renderPickerList();
+}
+
 function renderPickerList() {
-    const query = document.getElementById('pickerSearch').value.trim().toLowerCase();
+    const query = searchWords(document.getElementById('pickerSearch').value);
     const all = exerciseLibrary();
-    pickerResults = all.filter(e =>
-        (!query || e.name.toLowerCase().includes(query) || tr(e.name).toLowerCase().includes(query))
-        && (!pickerGroup || e.muscles.main.includes(pickerGroup) || e.muscles.extra.includes(pickerGroup))
-        && (!pickerEquipment || e.equipment === pickerEquipment));
-    // Exercises that mainly train the chosen muscle first
-    if (pickerGroup) pickerResults.sort((a, b) => (b.muscles.main.includes(pickerGroup) ? 1 : 0) - (a.muscles.main.includes(pickerGroup) ? 1 : 0));
+    const fits = e => (!pickerGroup || e.muscles.main.includes(pickerGroup) || e.muscles.extra.includes(pickerGroup))
+        && (!pickerEquipment || e.equipment === pickerEquipment);
+    let found = pickerFound = all.filter(e => fits(e) && (!query.length || matchesSearch(e, query, false)));
+    if (query.length && !found.length) found = pickerFound = all.filter(e => fits(e) && matchesSearch(e, query, true));
+    // Search order: the exact name, then names that start with what was typed, then the usual order
+    const typed = query.join(' ');
+    const closeness = e => { const n = searchWords(e.name).join(' '); return n === typed ? 0 : n.startsWith(typed) ? 1 : 2; };
+    if (query.length) found.sort((a, b) => closeness(a) - closeness(b) || familyRank(a.name) - familyRank(b.name));
+    if (pickerGroup) found.sort((a, b) => (b.muscles.main.includes(pickerGroup) ? 1 : 0) - (a.muscles.main.includes(pickerGroup) ? 1 : 0));
     document.getElementById('pickerMap').innerHTML = bodyMapSvg({ selected: pickerGroup, tap: 'setPickerGroup', compact: true });
     document.getElementById('pickerMuscles').innerHTML = MUSCLE_GROUPS.map(g =>
         `<button class="lib-chip${pickerGroup === g.id ? ' on' : ''}" onclick="setPickerGroup('${g.id}')">${escapeHtml(g.name)}</button>`).join('');
     document.getElementById('pickerEquipment').innerHTML = Object.entries(EQUIPMENT).map(([code, label]) =>
         `<button class="lib-chip${pickerEquipment === code ? ' on' : ''}" onclick="setPickerEquipment('${code}')">${escapeHtml(label)}</button>`).join('');
-    document.getElementById('pickerCount').textContent = `${pickerResults.length} of ${all.length} exercises`;
+    document.getElementById('pickerCount').textContent = `${found.length} of ${all.length} exercises`;
     const chosen = document.querySelector('#pickerMuscles .on');
     if (chosen) chosen.scrollIntoView({ inline: 'center', block: 'nearest' });
-    document.getElementById('pickerList').innerHTML = pickerResults.length
-        ? pickerResults.map((e, i) => `
+    pickerResults = [];
+    const row = e => {
+        const i = pickerResults.push(e) - 1;
+        const action = pickerMode === 'pick' ? `addLibraryExercise(${i})` : pickerMode === 'swap' ? `swapFromLibrary(${i})` : `openLibraryGuide(pickerResults[${i}].name)`;
+        return `
             <div class="lib-row">
-                <button class="lib-main" onclick="${pickerMode === 'pick' ? `addLibraryExercise(${i})` : `openLibraryGuide(pickerResults[${i}].name)`}">
-                    <span>${escapeHtml(e.name)}</span>
+                <button class="lib-main" onclick="${action}">
+                    <span>${escapeHtml(e.name)}${e.focus ? ` <em class="lib-focus">${escapeHtml(e.focus)}</em>` : ''}</span>
                     <small>${muscleList(e.muscles.main)}${e.muscles.main.length ? ' · ' : ''}<span>${escapeHtml(EQUIPMENT[e.equipment] || '')}</span>${e.thresholds ? ' · <span>tiers</span>' : ''}</small>
                 </button>
-                <button class="lib-info" onclick="openLibraryGuide(pickerResults[${i}].name)" aria-label="How to">${pickerMode === 'pick' ? INFO_ICON : ''}</button>
-            </div>`).join('')
-        : `<p class="bd-empty">${pickerMode === 'pick' ? 'Nothing found. Type it below to add your own.' : 'Nothing found.'}</p>`;
+                <button class="lib-info" onclick="openLibraryGuide(pickerResults[${i}].name)" aria-label="How to">${pickerMode !== 'browse' ? INFO_ICON : ''}</button>
+            </div>`;
+    };
+    let html;
+    if (query.length) html = found.map(row).join('');      // searching: one flat list
+    else {
+        // Browsing: one row per movement family, unfolded on tap
+        const families = new Map();
+        found.forEach(e => {
+            const key = e.family || e.name;
+            if (!families.has(key)) families.set(key, []);
+            families.get(key).push(e);
+        });
+        const order = [...families.entries()].map(([key, list]) => ({ key, list: list.sort((a, b) => familyRank(a.name) - familyRank(b.name) || a.name.localeCompare(b.name)) }));
+        const familyIndex = id => { const i = LIBRARY_FAMILIES.findIndex(([f]) => f === id); return i < 0 ? 1e6 : i; };
+        order.sort((a, b) => familyIndex(a.key) - familyIndex(b.key));
+        if (pickerGroup) order.sort((a, b) => (b.list.some(e => e.muscles.main.includes(pickerGroup)) ? 1 : 0) - (a.list.some(e => e.muscles.main.includes(pickerGroup)) ? 1 : 0));
+        html = order.map(({ key, list }) => {
+            if (list.length === 1 || !FAMILY_NAMES[key]) return list.map(row).join('');
+            const open = pickerOpenFamilies.has(key);
+            return `
+            <div class="lib-family${open ? ' open' : ''}">
+                <button class="lib-fam-head" onclick="togglePickerFamily('${key}')" aria-expanded="${open}">
+                    <span>${escapeHtml(FAMILY_NAMES[key])}</span>
+                    <small>${list.length} ways</small>
+                </button>
+                ${open ? `<div class="lib-fam-list">${list.map(row).join('')}</div>` : ''}
+            </div>`;
+        }).join('');
+    }
+    document.getElementById('pickerList').innerHTML = html
+        || `<p class="bd-empty">${pickerMode === 'pick' ? 'Nothing found. Type it below to add your own.' : 'Nothing found.'}</p>`;
 }
 
 const INFO_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>';

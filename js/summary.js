@@ -32,7 +32,7 @@ function renderSummary(sm) {
     const setsLine = e => {
         const same = e.reps.every(r => r === e.reps[0]);
         const reps = same ? `${e.sets} × ${e.reps[0]}` : e.reps.join(' · ');
-        if (e.unit === 'reps') return `${reps} reps`;
+        if (e.unit === 'reps' || e.unit === 'sec') return `${reps} ${e.unit}`;
         return e.assist ? `${reps} · ${formatNum(+e.top)} ${e.unit}` : `${reps} · top ${formatNum(+e.top)} ${e.unit}`;
     };
     document.getElementById('summaryBody').innerHTML = `

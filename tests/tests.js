@@ -617,6 +617,91 @@
         });
     });
 
+    await check('Library: every exercise has a family, the right demo, and search finds it the way people type', () => {
+        const names = LIBRARY.map(([n]) => n);
+        equal(new Set(names).size, names.length, 'a library name is listed twice');
+        assert(names.length >= 280, `only ${names.length} library exercises`);
+        LIBRARY.forEach(([name, eq, , , , family]) => {
+            assert(FAMILY_NAMES[family], `${name} has no family`);
+            assert(EQUIPMENT[eq], `${name}: unknown equipment ${eq}`);
+        });
+        // Tricky names land on the right demo (general rules would catch them first otherwise)
+        const expect = { 'Standing DB Press': 'vpress', 'Kettlebell Press': 'vpress', 'Decline DB Press': 'press', 'Single-Arm Cable Press': 'press',
+            'Single-Arm Cable Pressdown': 'pressdown', 'Cable Upright Row': 'uprightRow', 'Barbell Row': 'row', 'Plank': 'plank', 'Side Plank': 'plank',
+            'Kettlebell Swing': 'swing', 'Bird Dog': 'birdDog', 'Sissy Squat': 'squat', 'Barbell Back Squat': 'squatBar', 'Single-Leg Lying Curl': 'legcurl',
+            'Seated Leg Curl': 'legcurlSeated', 'Lateral Band Walk': 'abduction', 'Cable Glute Kickback': 'abduction', 'Triceps Kickback': 'pressdown',
+            'Russian Twist': 'woodchop', 'Dead Hang': 'vpull', 'JM Press': 'overheadTri', 'Machine Dip': 'dip', 'Farmer Carry': 'carry', 'Hammer Curl': 'curl' };
+        Object.entries(expect).forEach(([name, move]) => equal(guideMove(name), move, name));
+        // Holds count seconds, plate-loaded bodyweight lifts don't get the plate calculator
+        const lib = exerciseLibrary();
+        const by = name => lib.find(e => e.name === name);
+        equal(by('Plank').repLabel, 's', 'a plank is held for seconds');
+        assert(!by('Plate Front Raise').bar, 'a plate raise is not a barbell');
+        assert(by('Barbell Bench Press').bar, 'bench press keeps its plates');
+        // Search: short names, plurals, hyphens, accents and one wrong letter
+        const search = (text, loose) => lib.filter(e => matchesSearch(e, searchWords(text), loose)).map(e => e.name);
+        assert(search('incline db press').includes('Incline DB Press'), 'db = dumbbell');
+        assert(search('incline dumbbells press').includes('Incline DB Press'), 'plurals');
+        assert(search('rdl').includes('Barbell RDL'), 'RDL');
+        assert(search('pullups').includes('Pull-Ups') && search('pull up').includes('Pull-Ups'), 'pull-ups however typed');
+        assert(search('ohp').includes('Barbell Overhead Press'), 'OHP');
+        equal(search('bulgarain', false).length, 0, 'a typo finds nothing strictly');
+        assert(search('bulgarain', true).includes('Bulgarian Split Squat'), 'one wrong letter is forgiven');
+    });
+
+    await check('Library: browsing shows families that unfold; search shows a flat list', () => {
+        openExerciseLibrary('ch');
+        const heads = [...document.querySelectorAll('#pickerList .lib-fam-head')];
+        assert(heads.length >= 4, 'chest families are listed');
+        assert(heads[0].textContent.includes('Flat press') || heads[0].textContent.includes('Incline press'), `chest families come first, got ${heads[0].textContent}`);
+        assert(!document.querySelector('#pickerList .lib-fam-list'), 'families start folded');
+        togglePickerFamily('inclinePress');
+        const open = document.querySelector('#pickerList .lib-family.open');
+        assert(open && open.querySelectorAll('.lib-row').length >= 5, 'incline press unfolds its variants');
+        assert(open.querySelector('.lib-focus'), 'variants show their focus note');
+        setPickerGroup('ch');
+        setPickerEquipment('kb');
+        assert(pickerFound.length && pickerFound.every(e => e.equipment === 'kb'), 'the kettlebell chip filters variants');
+        setPickerEquipment('kb');
+        document.getElementById('pickerSearch').value = 'push';
+        renderPickerList();
+        assert(!document.querySelector('#pickerList .lib-fam-head') && document.querySelectorAll('#pickerList .lib-row').length >= 5, 'search is one flat list');
+        closePicker();
+    });
+
+    await check('Swap: same-movement variants and the whole library, with their own history', () => {
+        const savedProgram = currentProgram;
+        currentProgram = 'male';
+        todayDay = 0;
+        activeWorkout = null;
+        beginWorkout(null);
+        const slot = PROGRAMS.male.exercises.find(e => e.day === 0 && e.name === 'DB Bench Press').id;
+        openSwap(slot);
+        assert(document.querySelector('#swapList .swap-head'), 'Same movement section');
+        assert(swapFamily.length && swapFamily.every(e => e.family === 'flatPress'), 'variants come from the flat press family');
+        assert(!swapFamily.some(e => SWAPS[slot] && SWAPS[slot].some(([n]) => n === e.name)), 'no repeats of the fixed swaps');
+        swapFromFamily(0);
+        const swapped = workoutExercise(slot);
+        equal(swapped.name, swapFamily[0].name, 'the variant is swapped in');
+        assert(swapped.id.startsWith(`${slot}~`), 'the swap keeps its own history');
+        openSwap(slot);
+        browseSwaps();
+        assert(document.getElementById('pickerModal').classList.contains('active') && pickerMode === 'swap', 'Browse all opens the library to swap');
+        equal(pickerGroup, 'ch', 'on the exercise\'s main muscle');
+        setPickerGroup('ch');
+        document.getElementById('pickerSearch').value = 'plank';
+        renderPickerList();
+        swapFromLibrary(0);
+        equal(workoutExercise(slot).name, 'Plank', 'any library exercise can be swapped in');
+        equal(workoutExercise(slot).repLabel, 's', 'it brings its own rep label');
+        assert(prescriptionText(workoutExercise(slot)).includes('20–45 s'), 'and its own hold time, not the press\'s 8–12');
+        equal(getProgression(workoutExercise(slot)), null, 'holds get no weight progression');
+        assert(!document.getElementById('pickerModal').classList.contains('active'), 'the library closes');
+        activeWorkout = null;
+        currentProgram = savedProgram;
+        showScreen('app');
+    });
+
     await check('The prologue tells the story in four panels, once per account, and always lets you skip', () => {
         try { localStorage.removeItem(prologueKey()); } catch (e) { /* private mode */ }
         let done = 0;
@@ -702,10 +787,10 @@
         assert(chest.length >= 2, 'chest not lit');
         assert(box.querySelector('path[fill="var(--bm-extra)"]'), 'supporting muscle not lit');
         openExerciseLibrary('hm');
-        assert(pickerResults.length && pickerResults.every(e => e.muscles.main.includes('hm') || e.muscles.extra.includes('hm')), 'hamstring filter');
-        assert(pickerResults[0].muscles.main.includes('hm'), 'main-muscle exercises come first');
+        assert(pickerFound.length && pickerFound.every(e => e.muscles.main.includes('hm') || e.muscles.extra.includes('hm')), 'hamstring filter');
+        assert(pickerFound[0].muscles.main.includes('hm'), 'main-muscle exercises come first');
         setPickerEquipment('mc');
-        assert(pickerResults.every(e => e.equipment === 'mc'), 'equipment filter');
+        assert(pickerFound.every(e => e.equipment === 'mc'), 'equipment filter');
         closePicker();
     });
 

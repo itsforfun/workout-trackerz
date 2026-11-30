@@ -84,7 +84,7 @@ function workoutExercise(exId) {
     const swap = activeWorkout && activeWorkout.swaps && activeWorkout.swaps[exId];
     if (!swap) return ex;
     return { ...ex, id: swap.id, name: swap.name, unit: swap.unit || ex.unit, bar: !!swap.bar, assist: !!swap.assist,
-        note: '', alternates: null, upgrade: null, depthRule: false, repLabel: ex.repLabel, swappedFrom: ex.name };
+        note: '', alternates: null, upgrade: null, depthRule: false, repLabel: 'repLabel' in swap ? swap.repLabel : ex.repLabel, meta: swap.meta || ex.meta, swappedFrom: ex.name };
 }
 
 function highestWeekFor(exId) {
@@ -197,7 +197,7 @@ function updateWorkoutFocus() {
         const done = rows.filter(r => r.done);
         const top = Math.max(0, ...done.map(r => parseFloat(isRepsBased(ex) ? r.reps : r.kg) || 0));
         document.getElementById(`wosum_${exId}`).textContent = complete
-            ? `${done.length} sets · ${isRepsBased(ex) ? `best ${top} reps` : `top ${formatNum(top)} ${setWeightUnit(ex)}`}`
+            ? `${done.length} sets · ${isRepsBased(ex) ? `best ${top} ${repWord(ex)}` : `top ${formatNum(top)} ${setWeightUnit(ex)}`}`
             : '';
     });
     return current;
@@ -222,7 +222,7 @@ function setRowHtml(ex, i, row, key = ex.id) {
             <div class="set-field">
                 <input type="text" inputmode="numeric" value="${escapeHtml(row.reps)}" placeholder="${escapeHtml(row.target || 'reps')}"
                     oninput="updateSet('${key}',${i},'reps',this.value)">
-                <span>${escapeHtml(ex.repLabel || 'reps')}</span>
+                <span>${escapeHtml(ex.repLabel === 's' ? 'sec' : ex.repLabel || 'reps')}</span>
             </div>
             <button class="set-check" onclick="toggleSetDone('${key}',${i})" aria-label="Mark set ${i + 1} done">${CHECK_ICON}</button>
             ${row.done ? (row.rir === undefined
@@ -295,7 +295,7 @@ function ghostChipHtml(ex, slot) {
     if (!ghost) return '';
     if ((activeWorkout.ghosts || {})[slot]) return `<div class="wo-ghost beaten" id="ghost_${slot}"><span class="ghost-dot"></span>You beat your ghost</div>`;
     const what = isRepsBased(ex)
-        ? `${Math.round(ghost.value)} reps`
+        ? `${Math.round(ghost.value)} ${repWord(ex)}`
         : `${kgToDisplay(ghost.kg)} ${setWeightUnit(ex)}${ghost.reps ? ` × ${ghost.reps}` : ''}`;
     return `<div class="wo-ghost" id="ghost_${slot}"><span class="ghost-dot"></span>Your ghost, 4 weeks ago: ${escapeHtml(what)}</div>`;
 }
@@ -339,13 +339,13 @@ let recordTimer = null;
 
 function showRecord(ex, value, prev) {
     const repsBased = isRepsBased(ex);
-    const gain = repsBased ? `+${value - prev} reps` : `+${kgToDisplay(value - prev)} ${unitLabel('kg')}`;
+    const gain = repsBased ? `+${value - prev} ${repWord(ex)}` : `+${kgToDisplay(value - prev)} ${unitLabel('kg')}`;
     queueMoment(() => showMoment({
         kicker: 'New record',
         valueHtml: escapeHtml(repsBased ? String(value) : kgToDisplay(value)),
-        unit: repsBased ? 'reps' : setWeightUnit(ex),
+        unit: repsBased ? repWord(ex) : setWeightUnit(ex),
         name: exerciseDisplayName(ex, activeWorkout ? activeWorkout.week : 0),
-        sub: `Previous best ${repsBased ? `${prev} reps` : `${kgToDisplay(prev)} ${setWeightUnit(ex)}`} · ${gain}`,
+        sub: `Previous best ${repsBased ? `${prev} ${repWord(ex)}` : `${kgToDisplay(prev)} ${setWeightUnit(ex)}`} · ${gain}`,
         share: {
             kicker: tr('New record'),
             title: tr(exerciseDisplayName(ex, activeWorkout ? activeWorkout.week : 0)),
@@ -566,7 +566,7 @@ function finishWorkout() {
         const prevBest = getBestKg(exId);
         const prevTier = getTier(ex, prevBest);
         const repsBased = isRepsBased(ex);
-        const unit = repsBased ? 'reps' : setWeightUnit(ex);
+        const unit = repsBased ? repWord(ex) : setWeightUnit(ex);
         if (!repsBased && !ex.assist) volume += sets.reduce((sum, s) => sum + kgToDisplay(+s.kg) * +s.reps, 0);
         exercises.push({ name: exerciseDisplayName(ex, w.week), sets: sets.length, reps: sets.map(s => +s.reps),
             top: repsBased ? value : kgToDisplay(value), unit, assist: !!ex.assist });
@@ -752,16 +752,70 @@ function openSwap(slot) {
     const original = getExercise(slot);
     const current = workoutExercise(slot);
     document.getElementById('swapIntro').textContent = `Today only. ${original.name}'s own history and tier stay untouched.`;
-    const options = (SWAPS[original.swapKey || slot] || []).map(([name, unit], i) => `
+    const swaps = SWAPS[original.swapKey || slot] || [];
+    const options = swaps.map(([name, unit], i) => `
         <button class="swap-option${current.name === name ? ' active' : ''}" onclick="chooseSwap(${i})">
             <span>${escapeHtml(name)}</span><small>${escapeHtml(unitLabel(unit))}</small>
         </button>`).join('');
     const back = current.swappedFrom
         ? `<button class="swap-option" onclick="applySwap(null)"><span>Back to ${escapeHtml(original.name)}</span><small>original</small></button>`
         : '';
-    document.getElementById('swapList').innerHTML = back + options;
+    // Up to 4 more ways of doing the same movement, from the library
+    swapFamily = sameMovement(original, swaps.map(([name]) => name));
+    const family = swapFamily.length ? `<p class="swap-head">Same movement</p>` + swapFamily.map((e, i) => `
+        <button class="swap-option${current.name === e.name ? ' active' : ''}" onclick="swapFromFamily(${i})">
+            <span>${escapeHtml(e.name)}${e.focus ? ` <em class="lib-focus">${escapeHtml(e.focus)}</em>` : ''}</span><small>${escapeHtml(EQUIPMENT[e.equipment] || '')}</small>
+        </button>`).join('') : '';
+    const browse = `<button class="swap-browse" onclick="browseSwaps()">Browse all exercises ›</button>`;
+    document.getElementById('swapList').innerHTML = back + options + family + browse;
     document.getElementById('swapCustomName').value = '';
     document.getElementById('swapModal').classList.add('active');
+}
+
+let swapFamily = [];
+
+// Other library exercises of the original's movement family (same equipment first), skipping the fixed swaps
+function sameMovement(original, taken) {
+    const lib = exerciseLibrary();
+    const self = lib.find(e => e.name === original.name);
+    const family = self ? self.family : familyForMove(guideMove(original.name));
+    if (!family) return [];
+    const skip = new Set([original.name, ...taken]);
+    const equipment = self && self.equipment;
+    return lib.filter(e => e.family === family && !skip.has(e.name))
+        .sort((a, b) => (b.equipment === equipment ? 1 : 0) - (a.equipment === equipment ? 1 : 0) || familyRank(a.name) - familyRank(b.name))
+        .slice(0, 4);
+}
+
+// A library swap keeps the original's sets and reps, unless it counts something else (seconds, metres):
+// then it brings its own prescription
+function librarySwap(e) {
+    const original = getExercise(swapSlot);
+    const own = (e.repLabel || '') !== ((original && original.repLabel) || '');
+    return { name: e.name, unit: e.unit || 'kg', bar: !!e.bar, assist: false, repLabel: e.repLabel || '',
+        ...(own ? { meta: `${e.sets || 3}×${e.repMin || 8}-${e.repMax || 12}, ${e.rest || 2}min` } : {}) };
+}
+
+function swapFromFamily(i) {
+    applySwap(librarySwap(swapFamily[i]));
+}
+
+// The whole library, on the original's main muscle; picking one swaps it in
+function browseSwaps() {
+    const slot = swapSlot;
+    const main = exerciseMuscles(getExercise(slot).name).main[0] || '';
+    closeSwap();
+    pickerSwapSlot = slot;
+    openLibrarySheet('swap', main);
+}
+
+function swapFromLibrary(i) {
+    const e = pickerResults[i];
+    if (!e || pickerSwapSlot == null || !activeWorkout) return;
+    swapSlot = pickerSwapSlot;
+    pickerSwapSlot = null;
+    closePicker();
+    applySwap(librarySwap(e));
 }
 
 function closeSwap() {

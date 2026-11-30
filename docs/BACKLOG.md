@@ -12,6 +12,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Item | What's left |
 |---|---|
 | Body colours in four steps (v3.1) | See it on the iPhone in daylight and with Settings → Accessibility → Colour Filters → Greyscale; ask a tester which muscle needs more work this week |
+| Bigger library (v3.6) | Time a tester finding "incline dumbbell press" (aim under 10 s); see whether swaps from "Same movement" and "Browse all" get used; Turkish get-up, kettlebell clean/snatch, tibialis raise, neck work and mountain climbers left out until they have their own demos |
 | Warm-ups (v3.5) | Ask the tester who reported the mismatch to look again; see the workout-mode warm-up on the iPhone |
 | Missed sessions (v3.4) | Try a swap week on the iPhone (do B before A): Today should say Catch-up and then A; see whether the top-up line ever feels naggy. |
 | Matched 3D pair (v3.3) | See both figures on the iPhone (Settings → Experience → Body figure); a woman tester approves the female figure; load time on mobile data. Ideas not built: Draco compression (~70% smaller files), a contour texture for more detail |
@@ -40,6 +41,10 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Exercise guide (v1.39) | The owner finds the stick-figure demos inaccurate; still deciding on licensed demos (exercise.com, ExRx.net, MuscleWiki, WorkoutLabs). Body map and muscle library done in v1.47 |
 
 ## Next — not started
+
+**Library**
+- "Recent" row at the top of Add exercise (last 5 picked) and remembering the last equipment chip for the session (idea coach, 2026-11-29)
+- Library-backed swaps for custom programs (v3.6 gives every exercise "Same movement"; could rank by the user's own history)
 
 **Learning from use**
 - Anonymous behaviour report for the idea coach: a read-only SQL query that turns `user_data`, `step_counts`, `error_log` and `pro_waitlist` into totals only (first-workout drop-off, programs dropped, when people stop, quest/saga use, unused features); the owner exports it as CSV and the idea coach reads it. Add one line to the privacy page at the same time. Owner said "later" (suggested 2026-11-25)
@@ -146,6 +151,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | 3.2 | First female 3D figure and the Body figure setting (Automatic / Female / Male) |
 | 3.3 | Matched pair of 3D figures (male and female from one base body, same style): smooth borders, grooves, rounded muscle groups; BodyParts3D retired |
 | 3.4 | Missed sessions: rotation in rounds (a skipped session comes next, Catch-up label), projected top-up of one set for muscles a missed or trimmed session left short; balance over time: swaps counted for what they train, a muscle left 10+ days or short 2 of 3 weeks is named on the coach card and in the recap |
+| 3.6 | Bigger library: 295 exercises in 48 movement families with angle/grip notes (upper chest, long head…), Kettlebell and Band, folded family rows when browsing, search that knows db/RDL/OHP, plurals and one wrong letter, swaps from the same movement or the whole library, timed holds in seconds |
 | 3.5 | Warm-ups that fit the day: built from each day's muscles (lower, knee, hinge, push, pull), program items tagged by region, ramp-up on the first big lift with real plate steps, a warm-up step in workout mode, custom programs included |
 | 1.82 | Sets per muscle on Progress: weekly hard sets per muscle against 10–20, with the source |
 | 1.81 | Stall ladder for every program: +1 rep, +1 set, slower tempo, drop set (isolation only), then a reset |
