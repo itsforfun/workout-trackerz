@@ -12,7 +12,6 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Item | What's left |
 |---|---|
 | Body colours in four steps (v3.1) | See it on the iPhone in daylight and with Settings → Accessibility → Colour Filters → Greyscale; ask a tester which muscle needs more work this week |
-| Security SQL (v4.0) | Run `supabase-security-fix.sql` in Supabase → SQL Editor (owner); until then crews and error reports keep the old rules and Rest Alerts use the old upsert |
 | Bigger library (v3.6) | Time a tester finding "incline dumbbell press" (aim under 10 s); see whether swaps from "Same movement" and "Browse all" get used; Turkish get-up, kettlebell clean/snatch, tibialis raise, neck work and mountain climbers left out until they have their own demos |
 | Warm-ups (v3.5) | Ask the tester who reported the mismatch to look again; see the workout-mode warm-up on the iPhone |
 | Missed sessions (v3.4) | Try a swap week on the iPhone (do B before A): Today should say Catch-up and then A; see whether the top-up line ever feels naggy. |

@@ -801,7 +801,7 @@ reference/debug-screenshots/  ← Supabase key page, "Script error" console, Git
 - **Recap XP** (`weekXp`) uses the same sources as the level, except strength tiers (they have no date). A lift quest counts on its own program even after switching program that week.
 
 ## 95. Security fixes from the whole-app review (v4.0, 2026-11-30)
-- **`supabase-security-fix.sql`** (run once in the SQL editor; safe to run again), also folded into the setup files:
+- **`supabase-security-fix.sql`** (run on the live project 2026-11-30: Success; safe to run again), also folded into the setup files:
   - **Crews:** `crew_members` UPDATE is a column grant (week_start, week_leagues, week_workouts, updated_at) instead of the whole row, so a member can't move themselves into another crew (skipping the invite code and the 8-member limit). Display names and joining only change through the security-definer functions.
   - **Error reports:** `error_log` inserts carry the reporter's own user id or none.
   - **Shared phones:** `claim_push_subscription(endpoint, p256dh, auth)` (security definer) lets the account turning Rest Alerts on take this phone's push address over from another account. `enableRestAlerts` calls it and falls back to the plain upsert before the SQL is run.
