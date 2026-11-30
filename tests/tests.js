@@ -1435,6 +1435,14 @@
         }
     });
 
+    await check('Logging out releases this phone\'s rest alerts; turning them on claims the phone', async () => {
+        localStorage.setItem(pushKey(), '1');
+        await releasePushOnLogout();
+        equal(localStorage.getItem(pushKey()), null, 'the old account still looks subscribed on this phone');
+        const src = enableRestAlerts.toString();
+        assert(src.includes("rpc('claim_push_subscription'"), 'alerts don\'t claim the phone\'s push address');
+    });
+
     await check('Logging out cancels a save queued for the old account', () => {
         const saved = { user: currentUser, prog: currentProgram, profile: userProfile, data: allData, steps: stepData, loaded: stepsLoaded, crew, crewState, cloudAt };
         let fired = false;

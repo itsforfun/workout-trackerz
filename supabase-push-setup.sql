@@ -80,3 +80,17 @@ select cron.schedule('rest-push', '5 seconds', $job$
 $job$);
 
 notify pgrst, 'reload schema';
+
+-- A shared phone: the account that turns alerts on takes this phone's push address over (v4.0)
+create or replace function public.claim_push_subscription(p_endpoint text, p_p256dh text, p_auth text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+    if auth.uid() is null then raise exception 'not signed in'; end if;
+    if char_length(p_endpoint) > 1000 or char_length(p_p256dh) > 300 or char_length(p_auth) > 300 then raise exception 'too long'; end if;
+    delete from public.push_subscriptions where endpoint = p_endpoint and user_id <> auth.uid();
+    insert into public.push_subscriptions (endpoint, user_id, p256dh, auth)
+    values (p_endpoint, auth.uid(), p_p256dh, p_auth)
+    on conflict (endpoint) do update set p256dh = excluded.p256dh, auth = excluded.auth;
+end $$;
+revoke all on function public.claim_push_subscription(text, text, text) from public, anon;
+grant execute on function public.claim_push_subscription(text, text, text) to authenticated;

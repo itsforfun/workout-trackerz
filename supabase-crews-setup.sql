@@ -53,6 +53,9 @@ drop policy if exists "members read their crewmates" on public.crew_members;
 create policy "members read their crewmates" on public.crew_members for select using (public.is_crew_member(crew_id));
 drop policy if exists "members update their own row" on public.crew_members;
 create policy "members update their own row" on public.crew_members for update using (user_id = auth.uid()) with check (user_id = auth.uid());
+-- Only the weekly numbers can change, never the crew (v4.0)
+revoke update on public.crew_members from anon, authenticated;
+grant update (week_start, week_leagues, week_workouts, updated_at) on public.crew_members to authenticated;
 drop policy if exists "members leave" on public.crew_members;
 create policy "members leave" on public.crew_members for delete using (user_id = auth.uid());
 

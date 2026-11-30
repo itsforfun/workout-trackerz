@@ -19,7 +19,8 @@ alter table public.error_log enable row level security;
 drop policy if exists "anyone can report an error" on public.error_log;
 create policy "anyone can report an error" on public.error_log
     for insert to anon, authenticated
-    with check (char_length(coalesce(message, '')) <= 500 and char_length(coalesce(stack, '')) <= 2000);
+    with check (char_length(coalesce(message, '')) <= 500 and char_length(coalesce(stack, '')) <= 2000
+        and (user_id is null or user_id = auth.uid()));   -- your own id or none (v4.0)
 
 -- Keep 90 days of reports
 create extension if not exists pg_cron;

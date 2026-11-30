@@ -1021,10 +1021,13 @@ async function enableRestAlerts() {
             applicationServerKey: base64UrlToBytes(VAPID_PUBLIC_KEY),
         });
         const { endpoint, keys } = subscription.toJSON();
-        const { error } = await sb.from('push_subscriptions').upsert(
+        // Claim this phone's push address (another account may have used it on this phone, v4.0);
+        // before supabase-security-fix.sql is run, the plain upsert still works for a phone with one account
+        let { error } = await sb.rpc('claim_push_subscription', { p_endpoint: endpoint, p_p256dh: keys.p256dh, p_auth: keys.auth });
+        if (error) ({ error } = await sb.from('push_subscriptions').upsert(
             { endpoint, user_id: currentUser.id, p256dh: keys.p256dh, auth: keys.auth },
             { onConflict: 'endpoint' }
-        );
+        ));
         if (error) throw error;
         localStorage.setItem(pushKey(), '1');
         showToast('Rest alerts on');
@@ -1033,6 +1036,20 @@ async function enableRestAlerts() {
         showSettingsError('Could not turn on rest alerts: ' + (error.message || error));
     }
     renderPushStatus();
+}
+
+// Logging out: this phone stops receiving the account's alerts and reminders (the phone's own subscription stays,
+// so the next account can turn alerts on). The account turns them on again after its next login.
+async function releasePushOnLogout() {
+    try {
+        if (pushKey()) localStorage.removeItem(pushKey());
+        if (!pushSupported() || !navigator.serviceWorker) return;
+        const registration = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(r, 1500))]);
+        const subscription = registration && await registration.pushManager.getSubscription();
+        if (subscription) await sb.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint);
+    } catch (error) {
+        console.warn('Rest alerts not released:', error);
+    }
 }
 
 async function disableRestAlerts() {

@@ -323,6 +323,8 @@ function resetAccountState() {
 
 async function signOutAndReset() {
     if (currentUser) {
+        // While still signed in, so the row can be removed (v4.0); never more than 2 s on weak signal
+        await Promise.race([releasePushOnLogout(), new Promise(resolve => setTimeout(resolve, 2000))]);
         clearLocalCache(currentUser.id);
         clearActiveWorkout();
     }
