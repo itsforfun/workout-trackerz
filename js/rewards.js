@@ -167,6 +167,8 @@ function playerStats() {
                 }
                 best = best === null ? l.value : Math.max(best, l.value);
                 (l.sets || []).forEach(set => { st.volume += (parseFloat(set.kg) || 0) * (parseInt(set.reps) || 0); });
+                // Earlier sessions of the same week (a lift trained twice that week)
+                entrySessions(data[ex.id][l.week]).slice(0, -1).forEach(e => (entrySets(e) || []).forEach(set => { st.volume += (parseFloat(set.kg) || 0) * (parseInt(set.reps) || 0); }));
             });
             if (best !== null && ex.thresholds) {
                 const tier = getTier({ ...ex, standardGender: ex.standardGender || PROGRAMS[pid].gender }, best);

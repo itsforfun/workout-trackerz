@@ -148,7 +148,7 @@ function loggedMuscleSets(start, end, onlyProgram = null) {
         const logs = [allData[progId], ...(archive[progId] || []).map(c => c && c.data)].filter(Boolean);
         logs.forEach(data => Object.entries(data).forEach(([exId, weeks]) => {
             if (!weeks || typeof weeks !== 'object') return;
-            Object.values(weeks).forEach(entry => {
+            Object.values(weeks).flatMap(entrySessions).forEach(entry => {
                 if (!entry || typeof entry !== 'object' || !entry.date || entry.date < start || entry.date > end) return;
                 const count = (entry.sets || []).length || 1;
                 const m = exerciseMuscles(loggedExerciseName(prog, exId, entry));

@@ -304,6 +304,8 @@ async function handleLogout() {
 
 // Nothing of one account may carry over to the next one on this phone
 function resetAccountState() {
+    clearTimeout(saveTimer);    // a save queued for the old account must never fire for the next one
+    savesInFlight = 0;
     currentUser = null;
     currentProgram = null;
     userProfile = null;

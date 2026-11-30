@@ -1932,6 +1932,7 @@ I18N_PACKS.fr = {
         "Arching the lower back": "Cambrer le bas du dos",
         "Rotating the hips open": "Ouvrir les hanches en rotation",
         "Same movement": "Même mouvement",
+        "Cycle {} begins · week 1": "Le cycle {} commence · semaine 1",
         "Browse all exercises ›": "Voir tous les exercices ›",
         "{} ways": "{} variantes",
         "sec": "s",

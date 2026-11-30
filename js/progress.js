@@ -39,17 +39,17 @@ function strengthHistory(ex) {
     const points = [];
     cycles.forEach(({ start, data }) => {
         const weeks = data[ex.id] || {};
-        for (let w = 0; w < WEEKS; w++) {
-            const entry = weeks[w];
-            if (!entry || entry.deload) continue;
+        for (let w = 0; w < WEEKS; w++) entrySessions(weeks[w]).forEach(entry => {
+            if (!entry || entry.deload) return;
             const value = strengthOf(ex, entry);
-            if (!value) continue;
+            if (!value) return;
             const date = (typeof entry === 'object' && entry.date) || (start ? addDays(start, 7 * w) : null);
-            if (!date) continue;
+            if (!date) return;
             const sets = entrySets(entry) || [];
             const top = sets.filter(set => parseFloat(set.reps) > 0).sort((a, b) => parseFloat(b.kg || 0) - parseFloat(a.kg || 0))[0];
-            points.push({ date, value, kg: parseFloat(entryKg(entry)), reps: top ? parseFloat(top.reps) : null });
-        }
+            const kg = sets.length ? Math.max(...sets.map(set => parseFloat(set.kg) || 0)) : parseFloat(entryKg(entry));
+            points.push({ date, value, kg, reps: top ? parseFloat(top.reps) : null });
+        });
     });
     return points.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -479,17 +479,7 @@ function renderCycleInfo() {
 function startNewCycle() {
     if (!currentProgram) return;
     if (!confirm(`Start a new 12-week cycle of ${PROGRAMS[currentProgram].name}?\n\nThe current numbers are archived (still visible on Progress charts) and the tracker starts fresh at week 1.`)) return;
-    const starts = metaFor('_cycleStart');
-    const archive = metaFor('_archive');
-    if (!archive[currentProgram]) archive[currentProgram] = [];
-    const firstSession = workoutSessions()[0];
-    archive[currentProgram].push({
-        start: starts[currentProgram] || (firstSession ? firstSession.date : todayStr()),
-        end: todayStr(),
-        data: progData(),
-    });
-    allData[currentProgram] = {};
-    delete starts[currentProgram];
+    archiveCycle(currentProgram);
     todayWeek = null;
     renderCycleInfo();
     scheduleSave();

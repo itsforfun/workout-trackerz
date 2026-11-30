@@ -38,6 +38,12 @@ function clearActiveWorkout() {
 // Builds today's session; a deload week and a low readiness check-in make it lighter and shorter
 function beginWorkout(readiness) {
     const prog = PROGRAMS[currentProgram];
+    // Past week 12: this workout opens the next cycle, so nothing overwrites week 12
+    if (prog.exercises.length && todayWeek === null && cycleFinished()) {
+        const n = archiveCycle();
+        showToast(`Cycle ${n} begins · week 1`);
+        scheduleSave();
+    }
     const week = todayWeek !== null ? todayWeek : getCurrentWeek();
     const deload = deloadInfo();
     const deloading = !!(deload && deload.active);
@@ -53,7 +59,7 @@ function beginWorkout(readiness) {
         rows[ex.id] = Array.from({ length: sets }, () => ({ kg, reps: '', target: prefill.target, done: false }));
     });
     const daysOff = daysSinceLastWorkout();
-    activeWorkout = { program: currentProgram, day: todayDay, week, startedAt: Date.now(), rows, swaps: {},
+    activeWorkout = { program: currentProgram, day: todayDay, week, pickedWeek: todayWeek !== null, startedAt: Date.now(), rows, swaps: {},
         layoffDays: daysOff >= 7 ? daysOff : 0, deload: deloading, readiness: readiness || null };
     persistActiveWorkout();
     haptic();
@@ -64,7 +70,7 @@ function beginWorkout(readiness) {
 function workoutPrefill(ex) {
     const p = getPrescription(ex);
     const progression = getProgression(ex);
-    const lastKg = progression ? progression.kg : parseFloat(entryKg((progData()[ex.id] || {})[highestWeekFor(ex.id)]));
+    const lastKg = progression ? progression.kg : lastLoggedKg(ex.id);
     // Pull-ups' tracked number is reps, so only prefill their added weight from logged sets
     let kg = progression ? kgToDisplay(progression.kg) : (!isRepsBased(ex) && !isNaN(lastKg) ? kgToDisplay(lastKg) : '');
     // Coach rule: back after a week or more off → start 10% lighter and rebuild over 2 sessions
@@ -85,13 +91,6 @@ function workoutExercise(exId) {
     if (!swap) return ex;
     return { ...ex, id: swap.id, name: swap.name, unit: swap.unit || ex.unit, bar: !!swap.bar, assist: !!swap.assist,
         note: '', alternates: null, upgrade: null, depthRule: false, repLabel: 'repLabel' in swap ? swap.repLabel : ex.repLabel, meta: swap.meta || ex.meta, swappedFrom: ex.name };
-}
-
-function highestWeekFor(exId) {
-    const weeks = progData()[exId] || {};
-    let highest = -1;
-    Object.keys(weeks).forEach(w => { if (isIndexKey(w) && +w > highest) highest = +w; });
-    return highest;
 }
 
 function resumeWorkout() {
@@ -571,10 +570,9 @@ function finishWorkout() {
         exercises.push({ name: exerciseDisplayName(ex, w.week), sets: sets.length, reps: sets.map(s => +s.reps),
             top: repsBased ? value : kgToDisplay(value), unit, assist: !!ex.assist });
         if (!data[exId]) data[exId] = {};
-        const existing = parseFloat(entryKg(data[exId][w.week]));
-        const kept = ex.assist ? value : Math.max(value, isNaN(existing) ? 0 : existing);
-        data[exId][w.week] = { kg: String(kept), sets, date, ...(w.deload && isNaN(existing) ? { deload: true } : {}),
-            ...(swapped ? { name: ex.name } : {}) };   // a swap keeps its name, so its muscles count right
+        // A second session in the same week keeps the first one (entrySessions); a swap keeps its name, so its muscles count right
+        data[exId][w.week] = addSessionToEntry(data[exId][w.week], { kg: String(value), sets, date, assist: !!ex.assist,
+            deload: !!w.deload, ...(swapped ? { name: ex.name } : {}) });
 
         if (!ex.assist && prevBest !== null && value > prevBest) {
             prs.push(exerciseDisplayName(ex, w.week));
@@ -586,7 +584,7 @@ function finishWorkout() {
         if (newTier > prevTier) tierUps.push({ ex, tier: newTier });
     });
 
-    ensureCycleStart(w.week);
+    ensureCycleStart(w.week, !!w.pickedWeek);
     const minutes = Math.max(1, Math.round((Date.now() - w.startedAt) / 60000));
     const swaps = Object.entries(w.swaps || {}).map(([slot, swap]) => ({ from: slot, to: swap.name }));
     const efforts = Object.values(w.rows).flat().filter(r => r.done && r.rir !== undefined).map(r => Number(r.rir));

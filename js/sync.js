@@ -41,7 +41,32 @@ let cloudAt = null;
 const UNION_LISTS = new Set(['_sessions', '_bodyweight', '_archive', '_badgeLog', '_habits']);
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-function mergeWorkoutData(local, remote, path = []) {
+function mergeWorkoutData(local, remote) {
+    const merged = mergeValues(local, remote, []);
+    if (!isPlainObject(local) || !isPlainObject(remote) || !isPlainObject(merged)) return merged;
+    // A new cycle on one side: that side's log of the program is the truth, taken whole (the other side's copy of
+    // the old weeks, typed values included, must not come back). Both sides started one on different days: the
+    // earlier one holds more of the new cycle.
+    const lr = local._cycleReset || {}, rr = remote._cycleReset || {};
+    new Set([...Object.keys(lr), ...Object.keys(rr)]).forEach(prog => {
+        if (lr[prog] === rr[prog]) return;
+        const side = !rr[prog] ? local : !lr[prog] ? remote : lr[prog] <= rr[prog] ? local : remote;
+        merged[prog] = side[prog] || {};
+        merged._cycleStart = { ...(merged._cycleStart || {}) };
+        if ((side._cycleStart || {})[prog]) merged._cycleStart[prog] = side._cycleStart[prog];
+        merged._cycleReset = { ...(merged._cycleReset || {}), [prog]: side._cycleReset[prog] };
+    });
+    // The same finished cycle archived on both devices is kept once
+    if (isPlainObject(merged._archive)) Object.keys(merged._archive).forEach(prog => {
+        const list = merged._archive[prog];
+        if (!Array.isArray(list)) return;
+        const seen = new Set();
+        merged._archive[prog] = list.filter(c => { const key = c && c.start; if (!key) return true; if (seen.has(key)) return false; seen.add(key); return true; });
+    });
+    return merged;
+}
+
+function mergeValues(local, remote, path) {
     if (local === undefined) return remote;
     if (remote === undefined) return local;
     if (Array.isArray(local) && Array.isArray(remote)) {
@@ -59,10 +84,20 @@ function mergeWorkoutData(local, remote, path = []) {
     if (isPlainObject(local) && isPlainObject(remote)) {
         // One week's entry of a lift ({ kg, sets, date }) is one thing: never mix the sets of two devices
         if ('sets' in local || 'kg' in local || 'sets' in remote || 'kg' in remote) {
-            return remote.date && local.date && remote.date > local.date ? remote : local;
+            const newer = remote.date && local.date && remote.date > local.date ? remote : local;
+            const older = newer === local ? remote : local;
+            // Two sessions of the same week logged on two devices: keep both (the older one goes into `earlier`)
+            const known = new Set(entrySessions(newer).map(e => e && e.date));
+            const missing = entrySessions(older).filter(e => e && typeof e === 'object' && e.date && !known.has(e.date) && entrySets(e));
+            if (!missing.length) return newer;
+            const earlier = [...(newer.earlier || []), ...missing.map(({ earlier: _, ...e }) => e)]
+                .sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-6);
+            // The week's best covers the other device's session too
+            const kgs = [newer, ...earlier].map(e => parseFloat(entryKg(e))).filter(n => !isNaN(n));
+            return { ...newer, earlier, ...(kgs.length ? { kg: String(Math.max(...kgs)) } : {}) };
         }
         const out = { ...remote };
-        Object.keys(local).forEach(key => { out[key] = mergeWorkoutData(local[key], remote[key], path.concat(key)); });
+        Object.keys(local).forEach(key => { out[key] = mergeValues(local[key], remote[key], path.concat(key)); });
         return out;
     }
     return local;
@@ -141,6 +176,7 @@ function quickStartFromCache() {
 
 // Bring in what changed in the cloud, without interrupting whatever is on screen
 async function refreshFromCloud() {
+    const editsAtStart = localEdits;
     let row, error;
     try {
         ({ data: row, error } = await sb.from('user_data').select('*').eq('user_id', currentUser.id).maybeSingle());
@@ -164,7 +200,9 @@ async function refreshFromCloud() {
         return;
     }
     const remote = migrateWorkoutData(row.workout_data || {}, currentProgram).data;
-    if (savePending || activeWorkout) {
+    // Changes on this phone not yet in the cloud: waiting, being sent right now, or made while this refresh was out.
+    // Replacing them with the older cloud copy would lose them (and the next save would write that loss to the cloud).
+    if (savePending || activeWorkout || savesInFlight || localEdits !== editsAtStart) {
         // Changes on this phone since the last save: keep both sides
         allData = mergeWorkoutData(allData, remote);
         cloudAt = row.updated_at;
@@ -252,8 +290,11 @@ const SAVE_DELAY_MS = 800;
 let saveTimer = null;
 let savePending = false;
 let saveChain = Promise.resolve(true);
+let savesInFlight = 0;   // saves started and not finished
+let localEdits = 0;      // counts every local change, so a refresh can tell if anything changed while it waited
 
 function scheduleSave() {
+    localEdits++;
     savePending = true;
     writeLocalCache(true);
     setSaveStatus('pending');
@@ -270,8 +311,13 @@ async function flushSave() {
 function saveToCloud() {
     clearTimeout(saveTimer);
     savePending = false;
+    localEdits++;
+    savesInFlight++;
     writeLocalCache(true);
-    saveChain = saveChain.then(writeToCloud, writeToCloud);
+    const done = result => { savesInFlight = Math.max(0, savesInFlight - 1); return result; };
+    const uid = currentUser && currentUser.id;   // the account this save belongs to, fixed when it is queued
+    const write = () => writeToCloud(uid);
+    saveChain = saveChain.then(write, write).then(done, () => done(false));
     return saveChain;
 }
 
@@ -279,28 +325,34 @@ function isNetworkError(error) {
     return !navigator.onLine || /fetch|network|load failed/i.test(String(error && (error.message || error)));
 }
 
-async function writeToCloud() {
-    if (!currentUser) return false;
+async function writeToCloud(forUser) {
+    if (!currentUser || (forUser && currentUser.id !== forUser)) return false;
     setSaveStatus('saving');
 
     let error, saved;
     try {
         // Did another device save since we last synced? Then fold its changes in first (a tiny read when not)
-        const { data: head, error: headError } = await sb.from('user_data').select('updated_at').eq('user_id', currentUser.id).maybeSingle();
+        const uid = currentUser.id;
+        // The account changed while this save waited (log out, another login): never write one account's data to another
+        const sameAccount = () => !!currentUser && currentUser.id === uid;
+        const { data: head, error: headError } = await sb.from('user_data').select('updated_at').eq('user_id', uid).maybeSingle();
+        if (!sameAccount()) return false;
         if (headError) throw headError;
         if (head && head.updated_at && head.updated_at !== cloudAt) {
             const { data: remote, error: remoteError } = await sb.from('user_data').select('workout_data, updated_at').eq('user_id', currentUser.id).maybeSingle();
             if (remoteError) throw remoteError;
+            if (!sameAccount()) return false;
             if (remote && remote.workout_data) {
                 allData = mergeWorkoutData(allData, remote.workout_data);
                 registerCustomPrograms();
                 if (!activeWorkout && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) refreshAllViews();
             }
         }
+        if (!sameAccount()) return false;
         ({ data: saved, error } = await sb
             .from('user_data')
             .upsert({
-                user_id: currentUser.id,
+                user_id: uid,
                 selected_program: currentProgram,
                 workout_data: allData,
                 profile: userProfile,

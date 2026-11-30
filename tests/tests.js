@@ -1381,6 +1381,72 @@
         stepData = realSteps;
     });
 
+    await check('Two sessions of a lift in one week are both kept; after week 12 a new cycle starts by itself', () => {
+        const savedData = allData, savedProgram = currentProgram, savedDay = todayDay;
+        try {
+            // Two sessions in the same week: the first moves to `earlier`, both count
+            const first = addSessionToEntry(undefined, { kg: '60', sets: [{ kg: 60, reps: 10 }, { kg: 60, reps: 10 }], date: '2026-11-02', deload: false });
+            const second = addSessionToEntry(first, { kg: '62.5', sets: [{ kg: 62.5, reps: 8 }], date: '2026-11-05', deload: false });
+            equal(second.earlier.length, 1, 'the first session of the week was lost');
+            equal(second.kg, '62.5', 'kg is the week\'s best');
+            equal(entrySessions(second).length, 2, 'both sessions listed');
+            equal(addSessionToEntry(second, { kg: '50', sets: [{ kg: 50, reps: 5 }], date: '2026-11-05', deload: true }).earlier.length, 1, 'the same day replaces, not stacks');
+            assert(!('deload' in first), 'no deload flag on a normal session');
+            currentProgram = 'male';
+            allData = JSON.parse(JSON.stringify(savedData));
+            const ex = PROGRAMS.male.exercises[0];
+            allData.male = { [ex.id]: { 0: second } };
+            equal(strengthHistory(ex).length, 2, 'the strength line misses a session');
+            const counted = loggedMuscleSets('2026-11-01', '2026-11-07', 'male').sets.ch;
+            equal(counted, 3, 'both sessions\' sets count for the muscles');
+            // Merging two devices that each logged one session of that week keeps both
+            const merged = mergeWorkoutData({ male: { [ex.id]: { 0: addSessionToEntry(undefined, { kg: '60', sets: [{ kg: 60, reps: 10 }], date: '2026-11-02' }) } } },
+                { male: { [ex.id]: { 0: addSessionToEntry(undefined, { kg: '61', sets: [{ kg: 61, reps: 9 }], date: '2026-11-04' }) } } });
+            equal(entrySessions(merged.male[ex.id][0]).length, 2, 'a session logged on the other device was lost');
+            // After 12 weeks the next workout opens a new cycle instead of overwriting week 12
+            allData._cycleStart = { ...(allData._cycleStart || {}), male: addDays(todayStr(), -90) };
+            allData._archive = { ...(allData._archive || {}), male: [] };
+            todayDay = 0;
+            todayWeek = null;
+            activeWorkout = null;
+            beginWorkout(null);
+            equal(allData._archive.male.length, 1, 'the finished cycle was not archived');
+            equal(allData._cycleStart.male, todayStr(), 'the new cycle starts today');
+            equal(getCurrentWeek(), 0, 'week 1 of the new cycle');
+            assert(!allData.male[ex.id], 'week 12 numbers carried into the new cycle');
+            assert(activeWorkout.rows[ex.id][0].kg !== '', 'the first workout of the new cycle opens with empty weights');
+            equal(getBestKg(ex.id), 62.5, 'the best ever (and its tier) drops in a new cycle');
+            // Another device's copy of the old weeks doesn't come back after the reset
+            const remote = { male: { [ex.id]: { 11: { kg: '70', sets: [{ kg: 70, reps: 8 }], date: todayStr() }, 10: '68' } }, _cycleStart: { male: addDays(todayStr(), -90) },
+                _archive: { male: [{ ...allData._archive.male[0], end: addDays(todayStr(), 1) }] } };
+            const back = mergeWorkoutData(allData, remote);
+            assert(!(back.male[ex.id] || {})[11], 'old weeks came back from the other device');
+            equal(back._cycleStart.male, todayStr(), 'the old cycle start came back');
+            assert(!(back.male[ex.id] || {})[10], 'an old typed value came back');
+            equal(back._archive.male.length, 1, 'the same finished cycle was stored twice');
+            activeWorkout = null;
+            clearTimeout(saveTimer);
+        } finally {
+            allData = savedData;
+            currentProgram = savedProgram;
+            todayDay = savedDay;
+            activeWorkout = null;
+            showScreen('app');
+        }
+    });
+
+    await check('Logging out cancels a save queued for the old account', () => {
+        const saved = { user: currentUser, prog: currentProgram, profile: userProfile, data: allData, steps: stepData, loaded: stepsLoaded, crew, crewState, cloudAt };
+        let fired = false;
+        saveTimer = setTimeout(() => { fired = true; }, 5);
+        resetAccountState();
+        return new Promise(resolve => setTimeout(resolve, 30)).then(() => {
+            currentUser = saved.user; currentProgram = saved.prog; userProfile = saved.profile; allData = saved.data;
+            stepData = saved.steps; stepsLoaded = saved.loaded; crew = saved.crew; crewState = saved.crewState; cloudAt = saved.cloudAt;
+            assert(!fired, 'the old account\'s save still fired');
+        });
+    });
+
     await check('Instant start: opens from the phone, then the cloud catches up without losing anything', async () => {
         const saved = { sb, cloudAt, pending: savePending, steps: stepData };
         const mine = { date: todayStr(), day: 0, week: 0, type: 'workout', minutes: 30, sets: 8 };
@@ -1403,6 +1469,23 @@
             await refreshFromCloud();
             clearTimeout(saveTimer);
             equal(programSessions().length, 2, 'a workout was lost in the background refresh');
+            // A save already on its way (not "pending" any more) or a change made while the refresh waited: merge, never replace
+            allData = { _sessions: { [currentProgram]: [mine] } };
+            cloudAt = 'cloud-1';
+            savePending = false;
+            savesInFlight = 1;
+            await refreshFromCloud();
+            clearTimeout(saveTimer);
+            savesInFlight = 0;
+            equal(programSessions().length, 2, 'a save in flight was wiped by the refresh');
+            allData = { _sessions: { [currentProgram]: [mine] } };
+            cloudAt = 'cloud-1';
+            const slowQ = { select: () => slowQ, eq: () => slowQ, maybeSingle: async () => { localEdits++; return { data: row, error: null }; } };
+            sb = { from: () => slowQ };
+            await refreshFromCloud();
+            clearTimeout(saveTimer);
+            sb = { from: () => q };
+            equal(programSessions().length, 2, 'a change made during the refresh was wiped');
             // Same version: nothing to do
             const before = allData;
             cloudAt = 'cloud-2';
@@ -1736,8 +1819,10 @@
         equal(merged._bodyweight.find(e => e.date === '2026-11-10').kg, 80, 'this device wins the same day');
         equal(JSON.stringify(merged._habits.d), '[0,1,2]', 'habit ticks from both');
         equal(JSON.stringify(merged._showcase), '["x"]', 'other lists: this device wins');
-        equal(merged.p.lift[0].kg, 55, 'the more recent entry of a week wins whole');
+        equal(merged.p.lift[0].date, '2026-11-05', 'the more recent session of a week leads');
         equal(merged.p.lift[0].sets.length, 1, 'sets of two devices never mixed');
+        equal(merged.p.lift[0].earlier.length, 1, 'the other device\'s session of that week is kept as an earlier one (v3.7)');
+        equal(+merged.p.lift[0].kg, 55, 'the week\'s best');
         equal(merged.p.lift[1], '60', 'weeks only the other device logged are kept');
         equal(merged._tips.t, 1, 'keys only the other device has are kept');
 

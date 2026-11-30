@@ -396,6 +396,27 @@ function entrySets(entry) {
     return entry && typeof entry === 'object' && Array.isArray(entry.sets) ? entry.sets : null;
 }
 
+// Every session logged in one week's entry, oldest first: a lift trained twice in a week (2×/week programs,
+// catch-up weeks) keeps the earlier session in `earlier` instead of losing it (v3.7)
+function entrySessions(entry) {
+    if (!entry || typeof entry !== 'object') return entry ? [entry] : [];
+    const { earlier, ...latest } = entry;
+    return [...(Array.isArray(earlier) ? earlier : []), latest];
+}
+
+// The week's entry after logging one more session: a different day moves the old session into `earlier`
+// (at most 6 kept); the same day replaces it. `kg` stays the week's best, `deload` describes the latest session.
+function addSessionToEntry(existing, session) {
+    const kgs = [parseFloat(session.kg), ...entrySessions(existing).map(e => parseFloat(entryKg(e)))].filter(n => !isNaN(n));
+    const earlier = entrySessions(existing).filter(e => e && typeof e === 'object' && entrySets(e) && e.date && e.date !== session.date)
+        .map(({ earlier: _, ...e }) => e).slice(-6);
+    const out = { ...session, kg: String(session.assist ? session.kg : Math.max(...kgs)) };
+    delete out.assist;
+    if (!out.deload) delete out.deload;
+    if (earlier.length) out.earlier = earlier;
+    return out;
+}
+
 function getExercise(exId) {
     return PROGRAMS[currentProgram].exercises.find(ex => ex.id === exId);
 }
@@ -426,14 +447,35 @@ function exerciseDisplayName(ex, week) {
     return ex.alternates ? `${ex.name} — ${ex.alternates[week % 2]}` : ex.name;
 }
 
-// The most recent week this exercise was logged with sets × reps
+// The program's finished cycles, newest first (each cycle's log)
+function archivedLogs(programId = currentProgram) {
+    return (metaFor('_archive')[programId] || []).map(c => c && c.data).filter(Boolean).reverse();
+}
+
+// The most recent week this exercise was logged with sets × reps; in a new cycle with nothing logged yet,
+// the last cycle's (so the first workout of cycle 2 starts from real weights and coach advice)
 function getLastSetsEntry(exId) {
-    const weeks = progData()[exId] || {};
-    for (let w = WEEKS - 1; w >= 0; w--) {
-        const sets = entrySets(weeks[w]);
-        if (sets && sets.length && !weeks[w].deload) return { week: w, entry: weeks[w] };
+    for (const log of [progData(), ...archivedLogs()]) {
+        const weeks = log[exId] || {};
+        for (let w = WEEKS - 1; w >= 0; w--) {
+            const sets = entrySets(weeks[w]);
+            if (sets && sets.length && !weeks[w].deload) return { week: w, entry: weeks[w] };
+        }
     }
     return null;
+}
+
+// The last weight logged for an exercise (this cycle, else the last one that has it); NaN when none
+function lastLoggedKg(exId) {
+    for (const log of [progData(), ...archivedLogs()]) {
+        const weeks = log[exId] || {};
+        const keys = Object.keys(weeks).filter(isIndexKey).map(Number).sort((a, b) => b - a);
+        for (const w of keys) {
+            const kg = parseFloat(entryKg(weeks[w]));
+            if (!isNaN(kg)) return kg;
+        }
+    }
+    return NaN;
 }
 
 // Weight jumps when the top of the rep range is hit on every set
@@ -613,9 +655,35 @@ function highestLoggedWeek() {
     return highest;
 }
 
-function ensureCycleStart(week) {
+// 12 weeks have passed since the cycle began: the next workout starts a new cycle (v3.7). Before this, every
+// workout after week 12 overwrote week 12.
+function cycleFinished(programId = currentProgram) {
+    const start = metaFor('_cycleStart')[programId];
+    return !!start && daysBetween(start, todayStr()) >= WEEKS * 7;
+}
+
+// Archive the program's 12 weeks and start week 1 today. `_cycleReset` tells the merge between devices to drop
+// entries older than the reset, so another device's save can't bring the old weeks back.
+function archiveCycle(programId = currentProgram) {
     const starts = metaFor('_cycleStart');
-    if (!starts[currentProgram]) starts[currentProgram] = addDays(todayStr(), -7 * week);
+    const archive = metaFor('_archive');
+    if (!archive[programId]) archive[programId] = [];
+    const sessions = (metaFor('_sessions')[programId] || []);
+    archive[programId].push({
+        start: starts[programId] || (sessions[0] ? sessions[0].date : todayStr()),
+        end: todayStr(),
+        data: allData[programId] || {},
+    });
+    allData[programId] = {};
+    starts[programId] = todayStr();
+    metaFor('_cycleReset')[programId] = todayStr();
+    return archive[programId].length + 1;
+}
+
+// `picked`: the week was chosen by hand, so don't back-date the cycle from it (the next workout would end the cycle)
+function ensureCycleStart(week, picked = false) {
+    const starts = metaFor('_cycleStart');
+    if (!starts[currentProgram]) starts[currentProgram] = addDays(todayStr(), picked ? 0 : -7 * week);
 }
 
 // ════════════════════════════════════════════
@@ -686,8 +754,9 @@ function getTier(exercise, kg) {
     return 0;
 }
 
+// Best ever on this program, across its cycles: a new cycle never drops a tier or replays tier-ups
 function getBestKg(exId) {
-    const logged = getLoggedWeeks(exId);
+    const logged = [progData(), ...archivedLogs()].flatMap(log => getLoggedWeeks(exId, log));
     return logged.length ? Math.max(...logged.map(l => l.value)) : null;
 }
 
