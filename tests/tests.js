@@ -2073,6 +2073,63 @@
         showScreen('app');
     });
 
+    await check('Coach weights: more reps is progress, breaks follow your usual gap, one cut at a time, light days skipped', () => {
+        const savedData = allData, savedProgram = currentProgram, savedDay = todayDay;
+        try {
+            allData = JSON.parse(JSON.stringify(savedData));
+            currentProgram = 'male';
+            const ex = PROGRAMS.male.exercises.find(e => e.id === 'db-bench');
+            const entry = (kg, reps, daysAgo, extra = {}) => ({ kg: String(kg), sets: [1, 2, 3, 4].map(() => ({ kg, reps })), date: addDays(todayStr(), -daysAgo), ...extra });
+            // Double progression (same weight, more reps) is not a stall and triggers no deload
+            allData.male = { [ex.id]: { 0: entry(30, 8, 21), 1: entry(30, 9, 14), 2: entry(30, 10, 7) } };
+            assert(!isStalled(ex.id), 'more reps at the same weight counted as a stall');
+            allData.male = { [ex.id]: { 0: entry(30, 8, 21), 1: entry(30, 8, 14), 2: entry(30, 8, 7) } };
+            assert(isStalled(ex.id), 'same weight and reps three times is a stall');
+            // A low check-in day is skipped: the next workout builds from the last normal session
+            allData.male = { [ex.id]: { 0: entry(30, 10, 14), 1: entry(28, 8, 7, { light: true }) } };
+            equal(getLastSetsEntry(ex.id).week, 0, 'a light day became the base for progression');
+            // Breaks: a week beyond the usual gap. Forge (3 days) → 9 days; a one-day program (Anvil) → 11
+            const sessions = allData._sessions = { ...(allData._sessions || {}) };
+            sessions.male = [{ date: addDays(todayStr(), -8), day: 0, week: 0, type: 'workout', sets: 16 }];
+            equal(layoffDays(), 0, '8 days off on a 3-day program is not yet a break');
+            sessions.male = [{ date: addDays(todayStr(), -9), day: 0, week: 0, type: 'workout', sets: 16 }];
+            equal(layoffDays(), 9, '9 days off on a 3-day program is a break');
+            currentProgram = 'maleTotalBody';
+            sessions.maleTotalBody = [{ date: addDays(todayStr(), -7), day: 0, week: 0, type: 'workout', sets: 16 }];
+            equal(layoffDays(), 0, 'training once a week is not a break every week');
+            // Cuts never stack: layoff + deload + low check-in = one 15% cut, not 0.9 × 0.85
+            currentProgram = 'male';
+            sessions.male = [{ date: addDays(todayStr(), -20), day: 0, week: 0, type: 'workout', sets: 16 }];
+            allData.male = { [ex.id]: { 0: entry(40, 10, 20) } };
+            allData._deload = { male: { start: addDays(todayStr(), -1), until: addDays(todayStr(), 6), reason: 'test' } };
+            todayDay = 0;
+            todayWeek = null;
+            activeWorkout = null;
+            beginWorkout({ level: 'low' });
+            const kg = parseFloat(activeWorkout.rows[ex.id][0].kg);
+            const planned = parseFloat(kgToDisplay(getProgression(ex).kg));
+            assert(kg >= Math.floor(planned * 0.85) - 2 && kg < planned, `stacked cuts: ${planned} → ${kg}`);
+            activeWorkout = null;
+            delete allData._deload;
+            // Lighter is always at least one step lighter
+            equal(lighterKg(ex, '10', 0.9), '8', 'rounding gave back the same weight');
+            equal(lighterKg(ex, '4', 0.9), '4', 'light dumbbells were halved for a "10% lighter" day');
+            // A low check-in only marks a lift light when its weight was really cut and lifted below normal
+            const low = { readiness: { level: 'low' } };
+            assert(lightDay(low, ex, [{ base: '40', kg: '36' }], 36), 'a cut lift lifted lighter is a light day');
+            assert(!lightDay(low, ex, [{ base: '40', kg: '36' }], 40), 'typed back up to normal: not light');
+            assert(!lightDay(low, PROGRAMS.male.exercises.find(e => isRepsBased(e)), [{}], 10), 'pull-ups are never light');
+            assert(!lightDay({ readiness: { level: 'ok' } }, ex, [{ base: '40' }], 36), 'only after a low check-in');
+        } finally {
+            allData = savedData;
+            currentProgram = savedProgram;
+            todayDay = savedDay;
+            activeWorkout = null;
+            try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
+            showScreen('app');
+        }
+    });
+
     await check('Period check-in: women only, optional, lightens the session and is never saved', () => {
         const saved = userProfile;
         try {

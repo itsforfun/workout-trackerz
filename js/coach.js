@@ -191,10 +191,20 @@ function confirmReadiness(skip) {
 }
 
 // Lighter version of a prefilled weight (display units), rounded to the plate step
+// About `factor` of the weight in whole steps. When rounding lands back on the same weight, go one step down only if
+// a step is a small part of it (≤ 20%): 4 kg dumbbells don't become 2 kg for a "10% lighter" day.
+function lighterStep(now, factor, step) {
+    const rounded = Math.round((now * factor) / step) * step;
+    const cut = rounded >= now && step <= now * 0.2 ? now - step : rounded;
+    return Math.max(step, Math.min(now, cut));
+}
+
 function lighterKg(ex, kg, factor) {
     if (kg === '' || isRepsBased(ex) || ex.assist) return kg;
     const step = usesLb() ? LB_INCREMENT[ex.unit] : KG_INCREMENT[ex.unit];
-    return formatNum(Math.max(step, Math.round((parseFloat(kg) * factor) / step) * step));
+    const now = parseFloat(kg);
+    if (!(now > 0)) return kg;
+    return formatNum(lighterStep(now, factor, step));
 }
 
 // ── Top-up (v3.4): no muscle left behind ──
@@ -750,9 +760,9 @@ const COACH_SCIENCE = [
     },
     {
         title: 'Coming back after time off',
-        rule: 'After 7 or more days off, the first session is 10% lighter and you build back over two sessions.',
-        why: 'Strength drops when training stops, and the drop grows with the length of the break; it is larger in people over 65. Starting a little lighter and building back over two sessions matches what you can actually lift and keeps soreness down.',
-        note: 'The 7-day trigger and the 10% reduction are coaching choices; after a short break most people rebuild quickly.',
+        rule: 'After a break (a week longer than your usual gap between sessions: 9 days on a 3-day program, 11 on a once- or twice-a-week one), the first session is 10% lighter and the coach builds you back up from there.',
+        why: 'Strength drops when training stops, and the drop grows with the length of the break; it is larger in people over 65. Starting a little lighter and building back up matches what you can actually lift and keeps soreness down. Lighter days never stack: a break, a deload and a tough check-in together mean one cut of about 15%, not three.',
+        note: 'The trigger (a week beyond your usual gap) and the 10% reduction are coaching choices; after a short break most people rebuild quickly.',
         refs: [
             ['Bosquet L, Berryman N, Dupuy O, et al. Scand J Med Sci Sports. 2013;23(3):e140–e149.', 'Effect of training cessation on muscular performance: a meta-analysis', '10.1111/sms.12047'],
         ],
@@ -950,7 +960,7 @@ function coachInsight() {
         return { key: `stall-${stalled.id}-${stallLength(stalled.id)}`, icon: 'record', text: `${name(stalled)} is stuck. ${step ? step.text : ''}`.trim() };
     }
     const daysOff = daysSinceLastWorkout();
-    if (daysOff !== null && daysOff >= 5) {
+    if (daysOff !== null && daysOff >= Math.max(5, usualGap() + 4)) {
         return { key: 'layoff', icon: 'lift', text: `${daysOff} days since your last workout. ${prog.days[getNextDay()]} is ready when you are.` };
     }
     // Balance: a muscle left behind, or one that keeps ending weeks under plan. Never about the muscle today's top-up

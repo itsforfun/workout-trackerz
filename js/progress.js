@@ -40,7 +40,7 @@ function strengthHistory(ex) {
     cycles.forEach(({ start, data }) => {
         const weeks = data[ex.id] || {};
         for (let w = 0; w < WEEKS; w++) entrySessions(weeks[w]).forEach(entry => {
-            if (!entry || entry.deload) return;
+            if (!entry || entry.deload || entry.light) return;
             const value = strengthOf(ex, entry);
             if (!value) return;
             const date = (typeof entry === 'object' && entry.date) || (start ? addDays(start, 7 * w) : null);

@@ -413,6 +413,7 @@ function addSessionToEntry(existing, session) {
     const out = { ...session, kg: String(session.assist ? session.kg : Math.max(...kgs)) };
     delete out.assist;
     if (!out.deload) delete out.deload;
+    if (!out.light) delete out.light;
     if (earlier.length) out.earlier = earlier;
     return out;
 }
@@ -454,12 +455,16 @@ function archivedLogs(programId = currentProgram) {
 
 // The most recent week this exercise was logged with sets × reps; in a new cycle with nothing logged yet,
 // the last cycle's (so the first workout of cycle 2 starts from real weights and coach advice)
+// Deload weeks and light days (a low check-in) are skipped: they were lighter on purpose (v3.8)
 function getLastSetsEntry(exId) {
     for (const log of [progData(), ...archivedLogs()]) {
         const weeks = log[exId] || {};
         for (let w = WEEKS - 1; w >= 0; w--) {
-            const sets = entrySets(weeks[w]);
-            if (sets && sets.length && !weeks[w].deload) return { week: w, entry: weeks[w] };
+            const session = entrySessions(weeks[w]).reverse().find(e => {
+                const sets = entrySets(e);
+                return sets && sets.length && !e.deload && !e.light;
+            });
+            if (session) return { week: w, entry: session };
         }
     }
     return null;
@@ -573,8 +578,10 @@ function stallLength(exId) {
     let first = null;
     let n = 0;
     for (let w = WEEKS - 1; w >= 0; w--) {
-        const sets = (entrySets(weeks[w]) || []).filter(s => parseInt(s.reps) > 0);
-        if (!sets.length || weeks[w].deload) continue;
+        // The latest normal session of the week (the same one progression reads)
+        const session = entrySessions(weeks[w]).reverse().find(e => (entrySets(e) || []).some(s => parseInt(s.reps) > 0) && !e.deload && !e.light);
+        if (!session) continue;
+        const sets = entrySets(session).filter(s => parseInt(s.reps) > 0);
         const key = `${Math.max(...sets.map(s => parseFloat(s.kg) || 0))}|${Math.max(...sets.map(s => parseInt(s.reps)))}`;
         if (first === null) first = key;
         if (key !== first) break;
@@ -612,22 +619,18 @@ function stallStep(ex, stalled, topKg, bestReps, p) {
     }
     // Reset about 10% lighter (a whole number of steps) and build back up
     const inc = incrementKg(ex);
-    const lighter = isRepsBased(ex) || ex.assist ? topKg : Math.max(inc, Math.round(topKg * 0.9 / inc) * inc);
+    // Always at least one step lighter (rounding 10% off a light weight can land back on the same weight)
+    const lighter = isRepsBased(ex) || ex.assist ? topKg : lighterStep(topKg, 0.9, inc);
     return { type: 'retry', label: 'reset', kg: lighter, reps: p.repMax || bestReps,
         text: isRepsBased(ex) || ex.assist
             ? `${sessions}: take an easier week on this one, then build back up`
-            : `${sessions}: reset to ${formatSetWeight(ex, lighter)} and build back up over two sessions` };
+            : `${sessions}: reset to ${formatSetWeight(ex, lighter)} and build back up from there` };
 }
 
-// True when the last three logged sessions all used the same top weight
+// True when the last three sessions had the same top weight AND the same best reps (v3.8). Same weight with more
+// reps is double progression working, not a stall: it used to count, and triggered deloads while people improved.
 function isStalled(exId) {
-    const weeks = progData()[exId] || {};
-    const tops = [];
-    for (let w = WEEKS - 1; w >= 0 && tops.length < 3; w--) {
-        const sets = entrySets(weeks[w]);
-        if (sets && sets.length && !weeks[w].deload) tops.push(Math.max(...sets.map(s => parseFloat(s.kg) || 0)));
-    }
-    return tops.length === 3 && tops.every(t => t === tops[0]);
+    return stallLength(exId) >= 3;
 }
 
 function progressionBadge(prog) {

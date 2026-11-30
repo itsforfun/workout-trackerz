@@ -52,15 +52,18 @@ function beginWorkout(readiness) {
     const rows = {};
     prog.exercises.filter(ex => ex.day === todayDay).forEach(ex => {
         const prefill = workoutPrefill(ex);
-        const kg = factor < 1 ? lighterKg(ex, prefill.kg, factor) : prefill.kg;
+        // One lighter cut, never stacked: a layoff or a stall reset already took ~10% off, so a low check-in or a
+        // deload only adds what goes beyond that (layoff + deload + low check-in = 15% lighter, not 23%)
+        const already = prefill.lighter ? 0.9 : 1;
+        const kg = factor < already ? lighterKg(ex, prefill.kg, factor / already) : prefill.kg;
         const extra = (getProgression(ex) || {}).extraSet ? 1 : topUpSets(ex, readiness);   // stall ladder or top-up, never both
         const planned = getPrescription(ex).sets + extra;
         const sets = deloading ? Math.max(2, Math.round(planned * 0.6)) : low ? Math.max(2, planned - 1) : planned;
-        rows[ex.id] = Array.from({ length: sets }, () => ({ kg, reps: '', target: prefill.target, done: false }));
+        // `base`: the weight before a check-in or deload cut, so the summary can tell a really lighter day (v3.8)
+        rows[ex.id] = Array.from({ length: sets }, () => ({ kg, reps: '', target: prefill.target, done: false, ...(kg !== prefill.kg ? { base: prefill.kg } : {}) }));
     });
-    const daysOff = daysSinceLastWorkout();
     activeWorkout = { program: currentProgram, day: todayDay, week, pickedWeek: todayWeek !== null, startedAt: Date.now(), rows, swaps: {},
-        layoffDays: daysOff >= 7 ? daysOff : 0, deload: deloading, readiness: readiness || null };
+        layoffDays: layoffDays(), deload: deloading, readiness: readiness || null };
     persistActiveWorkout();
     haptic();
     resumeWorkout();
@@ -73,14 +76,22 @@ function workoutPrefill(ex) {
     const lastKg = progression ? progression.kg : lastLoggedKg(ex.id);
     // Pull-ups' tracked number is reps, so only prefill their added weight from logged sets
     let kg = progression ? kgToDisplay(progression.kg) : (!isRepsBased(ex) && !isNaN(lastKg) ? kgToDisplay(lastKg) : '');
-    // Coach rule: back after a week or more off → start 10% lighter and rebuild over 2 sessions
-    const daysOff = daysSinceLastWorkout();
-    if (daysOff !== null && daysOff >= 7 && kg !== '' && !isRepsBased(ex) && !ex.assist) {
-        const step = usesLb() ? LB_INCREMENT[ex.unit] : KG_INCREMENT[ex.unit];
-        kg = formatNum(Math.max(step, Math.round((parseFloat(kg) * 0.9) / step) * step));
+    // Coach rule: back after a break (a week beyond the usual gap) → start 10% lighter and build back up
+    let lighter = !!(progression && progression.label === 'reset');
+    if (layoffDays() && kg !== '' && !isRepsBased(ex) && !ex.assist && !lighter) {
+        kg = lighterKg(ex, kg, 0.9);
+        lighter = true;
     }
     const target = progression ? progression.reps : (p.repMax || '');
-    return { kg, target: String(target) };
+    return { kg, target: String(target), lighter };
+}
+
+// A low check-in day only counts as "light" for a lift whose weight was really cut and that was lifted below the usual
+// weight; then progression and stalls skip it. Pull-ups, assisted lifts and sets typed back up to normal stay normal.
+function lightDay(w, ex, rows, value) {
+    if (!(w.readiness && w.readiness.level === 'low') || isRepsBased(ex) || ex.assist) return false;
+    const base = rows.map(r => parseFloat(displayToKg(r.base))).find(n => n > 0);
+    return !!base && value < base;
 }
 
 // The exercise shown for a workout slot: the program's, or the one swapped in for today.
@@ -133,7 +144,7 @@ function finishWarmup() {
 function workoutBannerHtml() {
     const lines = [];
     if (activeWorkout.layoffDays) {
-        lines.push(`<strong>Welcome back after ${activeWorkout.layoffDays} days off.</strong> Weights are 10% lighter today; build back up over the next 2 sessions.`);
+        lines.push(`<strong>Welcome back after ${activeWorkout.layoffDays} days off.</strong> Weights are 10% lighter today; the coach builds you back up from here.`);
     }
     if (activeWorkout.deload) lines.push('<strong>Deload week.</strong> Lighter weights and fewer sets on purpose, so you come back stronger.');
     else if (activeWorkout.readiness && activeWorkout.readiness.level === 'low') lines.push('<strong>Easier day.</strong> About 10% lighter and one set fewer, from your check-in.');
@@ -572,7 +583,7 @@ function finishWorkout() {
         if (!data[exId]) data[exId] = {};
         // A second session in the same week keeps the first one (entrySessions); a swap keeps its name, so its muscles count right
         data[exId][w.week] = addSessionToEntry(data[exId][w.week], { kg: String(value), sets, date, assist: !!ex.assist,
-            deload: !!w.deload, ...(swapped ? { name: ex.name } : {}) });
+            deload: !!w.deload, light: lightDay(w, ex, rows, value), ...(swapped ? { name: ex.name } : {}) });
 
         if (!ex.assist && prevBest !== null && value > prevBest) {
             prs.push(exerciseDisplayName(ex, w.week));
@@ -844,6 +855,7 @@ function applySwap(alt) {
             row.kg = kg;
             row.target = target;
         }
+        delete row.base;   // a swap starts from its own weight, uncut
     });
     persistActiveWorkout();
     closeSwap();

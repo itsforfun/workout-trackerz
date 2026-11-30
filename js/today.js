@@ -271,9 +271,9 @@ function renderToday() {
         `;
     }).join('');
 
-    const daysOff = prog.coachRules ? daysSinceLastWorkout() : null;
+    const daysOff = prog.coachRules ? layoffDays() : 0;
     const hints = [];
-    if (daysOff !== null && daysOff >= 7) hints.push(`${daysOff} days since your last session, so the workout starts 10% lighter`);
+    if (daysOff) hints.push(`${daysOff} days since your last session, so the workout starts 10% lighter`);
     if (readyToProgress) hints.push(`${readyToProgress} exercise${readyToProgress === 1 ? '' : 's'} ready to go up in weight`);
     document.getElementById('todayHint').textContent = hints.join(' · ');
 
@@ -524,6 +524,18 @@ function upgradeText(ex, week) {
 function daysSinceLastWorkout() {
     const sessions = workoutSessions();
     return sessions.length ? daysBetween(sessions[sessions.length - 1].date, todayStr()) : null;
+}
+
+// Days between sessions on this program's plan (3 days a week → 2, one or two → 4)
+function usualGap(prog = PROGRAMS[currentProgram]) {
+    return prog && prog.days ? Math.round(7 / Math.max(1, sessionsPerWeek(prog))) : 2;
+}
+
+// A break that calls for lighter weights: a week beyond the usual gap (v3.8). A flat 7 days used to cut every
+// session 10% for people training once a week, and the weights slid down week after week.
+function layoffDays() {
+    const daysOff = daysSinceLastWorkout();
+    return daysOff !== null && daysOff >= usualGap() + 7 ? daysOff : 0;
 }
 
 function selectTodayDay(day) {
