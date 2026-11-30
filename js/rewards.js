@@ -151,25 +151,26 @@ function playerStats() {
 
     // Lifts: records (a week beating every earlier week), records per day, tiers, volume, cycles
     const prsByDate = {};
+    // Every cycle counts (v3.9): finished cycles first, then the current one, with one running best per lift, so
+    // starting a new cycle never takes records, tiers or volume (and the XP they give) away
+    const volumeOf = entry => entrySessions(entry).forEach(e => (entrySets(e) || []).forEach(set => { st.volume += (parseFloat(set.kg) || 0) * (parseInt(set.reps) || 0); }));
     Object.keys(PROGRAMS).forEach(pid => {
         const data = allData[pid];
-        if (!data) return;
+        const logs = [...((metaFor('_archive')[pid] || []).map(c => c && c.data).filter(Boolean)), ...(data ? [data] : [])];
+        if (!logs.length) return;
         const loggedWeeks = new Set();
         PROGRAMS[pid].exercises.forEach(ex => {
-            const logged = getLoggedWeeks(ex.id, data);
             let best = null;
-            logged.forEach(l => {
-                loggedWeeks.add(l.week);
+            logs.forEach(log => getLoggedWeeks(ex.id, log).forEach(l => {
+                if (log === data) loggedWeeks.add(l.week);
                 if (best !== null && l.value > best && !ex.assist) {
                     st.records++;
-                    const date = (data[ex.id][l.week] || {}).date;
+                    const date = (log[ex.id][l.week] || {}).date;
                     if (date) prsByDate[date] = (prsByDate[date] || 0) + 1;
                 }
                 best = best === null ? l.value : Math.max(best, l.value);
-                (l.sets || []).forEach(set => { st.volume += (parseFloat(set.kg) || 0) * (parseInt(set.reps) || 0); });
-                // Earlier sessions of the same week (a lift trained twice that week)
-                entrySessions(data[ex.id][l.week]).slice(0, -1).forEach(e => (entrySets(e) || []).forEach(set => { st.volume += (parseFloat(set.kg) || 0) * (parseInt(set.reps) || 0); }));
-            });
+                volumeOf(log[ex.id][l.week]);
+            }));
             if (best !== null && ex.thresholds) {
                 const tier = getTier({ ...ex, standardGender: ex.standardGender || PROGRAMS[pid].gender }, best);
                 st.topTier = Math.max(st.topTier, tier);
@@ -489,6 +490,12 @@ function checkAchievements() {
     }
     // The first run, the switch to eight tiers and the harder targets (v1.57) all settle quietly
     let quiet = !allData._badges;
+    // v3.9 counts records across every cycle: whatever that raises settles quietly once, no pop-ups for old work
+    if (allData._statsVersion !== 2) {
+        allData._statsVersion = 2;
+        if (allData._badges) quiet = true;
+        changed = true;
+    }
     if (!allData._badges) {
         allData._badges = {};
         delete allData._achievements;   // replaced by badges (v1.20)
@@ -555,11 +562,11 @@ function checkAchievements() {
     if (xp.level > (allData._level || 0)) {
         const hadLevel = !!allData._level;
         allData._level = xp.level;
-        if (hadLevel && !quiet) moments.push(() => showLevelMoment(xp));
+        if (hadLevel && !quiet) moments.push(Object.assign(() => showLevelMoment(xp), { keep: true }));
         changed = true;
     }
     if (changed) scheduleSave();
-    if (!quiet) moments.slice(0, 5).forEach(m => queueMoment(m));
+    if (!quiet) [...moments.filter(m => m.keep), ...moments.filter(m => !m.keep)].slice(0, 5).forEach(m => queueMoment(m));
     return moments;
 }
 
@@ -922,16 +929,42 @@ function renderConsistency() {
 // One full-screen moment at a time (records, achievements); the rest wait their turn
 const momentQueue = [];
 
-function queueMoment(show) {
+// `keep`: never dropped by the cap (level-ups, the weekly recap)
+function queueMoment(show, keep = !!show.keep) {
+    if (keep) show.keep = true;
+    // Nothing on screen and nothing waiting: a new run of moments starts
+    if (!momentQueue.length && !document.getElementById('recordMoment').classList.contains('show')
+        && !document.getElementById('celebrate').classList.contains('show')) momentsInRow = 0;
     momentQueue.push(show);
     nextMoment();
 }
+
+// A big workout can earn a level, several badges, a quest, a relic and a landmark at once (v3.9): at most two play
+// in turn, the rest are summed up in one line (all of them are already saved and shown on Progress)
+const MOMENTS_IN_A_ROW = 2;
+let momentsHidden = 0;
+let momentsInRow = 0;   // moments played since the queue was last empty
 
 function nextMoment() {
     const busy = document.getElementById('recordMoment').classList.contains('show')
         || document.getElementById('celebrate').classList.contains('show')
         || document.querySelector('.modal-overlay.active')
         || summaryOpen;   // badges and level-ups wait until the summary is closed
-    if (busy || !momentQueue.length) return;
+    if (busy) return;
+    // Over the cap: drop what can wait (badges, quests, relics…), never a level-up or the recap
+    if (momentsInRow >= MOMENTS_IN_A_ROW) {
+        for (let i = momentQueue.length - 1; i >= 0; i--) {
+            if (!momentQueue[i].keep) { momentQueue.splice(i, 1); momentsHidden++; }
+        }
+    }
+    if (!momentQueue.length) {
+        momentsInRow = 0;
+        if (momentsHidden) {
+            showToast(momentsHidden === 1 ? 'And one more milestone. See it on Progress.' : `And ${momentsHidden} more milestones. See them on Progress.`);
+            momentsHidden = 0;
+        }
+        return;
+    }
+    momentsInRow++;
     momentQueue.shift()();
 }

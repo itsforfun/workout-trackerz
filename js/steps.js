@@ -21,6 +21,7 @@ function stepGoal() {
 
 // False until the first load finishes (shows placeholders instead of a misleading 0)
 let stepsLoaded = false;
+let stepsFailed = false;   // the last load failed: nothing may be decided from "no steps" (a Trial, v3.9)
 
 // The last steps seen on this phone, so the rings and the journey are right before the network answers
 function restoreSteps(userId) {
@@ -33,24 +34,34 @@ function restoreSteps(userId) {
     } catch (e) { /* nothing saved */ }
 }
 
+// Every day ever synced (v3.9): leagues, XP and badges count steps from the whole history, so loading only the last
+// two years made them go down every day after that. Supabase returns at most 1,000 rows a request: load in pages.
+const STEP_PAGE = 1000;
+async function fetchStepPages(columns) {
+    const rows = [];
+    for (let from = 0; ;) {
+        const { data, error } = await sb.from('step_counts').select(columns).order('date').range(from, from + STEP_PAGE - 1);
+        if (error) return { error };
+        rows.push(...(data || []));
+        from += (data || []).length;   // a project set to fewer rows per request still gets every row
+        if (!data || !data.length) return { data: rows };   // until an empty page (works with any max-rows setting)
+    }
+}
+
 async function loadSteps() {
     if (!currentUser || !sb) return false;
     try {
-        let { data, error } = await sb.from('step_counts')
-            .select('date, steps, updated_at, source, exercise_minutes')
-            .gte('date', addDays(todayStr(), -730));
+        let { data, error } = await fetchStepPages('date, steps, updated_at, source, exercise_minutes');
         // Before supabase-v2-setup.sql adds exercise_minutes, load steps only
-        if (error) {
-            ({ data, error } = await sb.from('step_counts')
-                .select('date, steps, updated_at, source')
-                .gte('date', addDays(todayStr(), -730)));
-        }
+        if (error) ({ data, error } = await fetchStepPages('date, steps, updated_at, source'));
         if (error) throw error;
         stepData = Object.fromEntries(data.map(row => [row.date, row]));
+        stepsFailed = false;
         try { localStorage.setItem(`wt_steps_${currentUser.id}`, JSON.stringify(stepData)); } catch (e) { /* storage full */ }
         return true;
     } catch (error) {
         console.warn('Steps not loaded:', error.message || error);
+        stepsFailed = true;
         return false;
     } finally {
         stepsLoaded = true;

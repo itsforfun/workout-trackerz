@@ -188,12 +188,13 @@ function checkLandmarks() {
     if (reached <= had) return;
     allData._landmark = reached;
     scheduleSave();
+    const passed = reached - had;   // a week of steps syncing at once can pass more than one
     const saga = Math.floor(reached / 10) + 1;
     const stop = reached % 10;
     const places = landmarksOf(stop === 0 ? saga - 1 : saga);
     queueMoment(() => showMoment(stop === 0
         ? { kicker: 'Saga complete', valueHtml: '<svg class="moment-mark" aria-hidden="true"><use href="#odyrMark"/></svg>', unit: '', name: places[10][0], sub: `${sagaName(saga)} begins. ${places[10][1]}`, sound: 'level' }
-        : { kicker: 'Landmark reached', valueHtml: '<svg class="moment-mark" aria-hidden="true"><use href="#odyrMark"/></svg>', unit: '', name: places[stop][0], sub: `${tr(places[stop][1])} ${tr('A new page waits in Odyr’s journal.')}`, sound: 'badge',
+        : { kicker: 'Landmark reached', valueHtml: '<svg class="moment-mark" aria-hidden="true"><use href="#odyrMark"/></svg>', unit: '', name: places[stop][0], sub: [tr(places[stop][1]), passed > 1 ? tr(`${passed} landmarks passed since you last looked.`) : '', journalUnreadCount() > 0 ? tr('A new page waits in Odyr’s journal.') : ''].filter(Boolean).join(' '), sound: 'badge',
             share: {
                 kicker: tr('Landmark reached'),
                 title: tr(places[stop][0]),

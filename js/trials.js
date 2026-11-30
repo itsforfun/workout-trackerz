@@ -127,7 +127,8 @@ function trialGoal(t) {
 
 // The Trial of the stretch you are on. It opens after the first workout, once steps are in, and after any choice
 function currentTrial() {
-    if (!currentProgram || !stepsLoaded || !allWorkoutDates().length) return null;
+    // Trials open with the weekly quests, after the third workout (section 79: week one stays calm)
+    if (!currentProgram || !stepsLoaded || stepsFailed || !allWorkoutDates().length || !revealed('quests')) return null;
     const j = journey();
     const key = `${j.saga}-${j.stop}`;
     const state = sagaState();
@@ -146,7 +147,7 @@ function currentTrial() {
 
 // Finished Trials earn their Relic; called with the quests (Today, habit ticks)
 function checkTrials() {
-    if (!currentProgram || !stepsLoaded) return;
+    if (!currentProgram || !stepsLoaded || stepsFailed) return;
     currentTrial();
     if (typeof checkExpedition === 'function') checkExpedition();
     const trials = sagaState().trials;

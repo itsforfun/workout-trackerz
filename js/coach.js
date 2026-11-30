@@ -1213,7 +1213,7 @@ function weekXp(monday) {
     const sessions = Object.values(metaFor('_sessions')).flat().filter(s => s && inWeek(s.date));
     let xp = 0;
     sessions.forEach(s => {
-        if (s.type === 'workout') xp += 100 + 5 * (s.sets || 0);
+        if (s.type === 'workout') xp += 100 + SET_XP * (s.sets || 0);
         if (s.type === 'cardio') xp += (s.minutes || 0) * (s.zone >= 4 ? 2 : s.zone === 1 ? 0.5 : 1);
     });
     for (let i = 0; i < 7; i++) {
@@ -1226,21 +1226,27 @@ function weekXp(monday) {
     xp += weekRecords(monday).length * 50;
     xp += Object.keys((metaFor('_quests')[monday] || {}).done || {}).length * QUEST_XP;
     xp += (allData._badgeLog || []).filter(b => inWeek(b.date)).reduce((sum, b) => sum + BADGE_TIERS[b.tier - 1].xp, 0);
-    xp += Object.values(allData._specials || {}).filter(inWeek).length * SPECIAL_XP;
+    const specials = allData._specials || {};
+    xp += specialBadges().filter(sp => specials[sp.id] && inWeek(specials[sp.id])).reduce((sum, sp) => sum + (sp.secret ? SECRET_XP : SPECIAL_XP), 0);
+    xp += (Array.isArray(allData._bodyweight) ? allData._bodyweight : []).filter(b => b && inWeek(b.date)).length * 10;
+    // Same sources as playerXp, except strength tiers (a tier has no date; it shows in the level, not the week)
     return Math.round(xp);
 }
 
-// Personal records set in a week, from the current program's log
+// Personal records set in a week, counted like the level counts them (v3.9): every program, every cycle,
+// one running best per lift
 function weekRecords(monday) {
     const sunday = addDays(monday, 6);
-    const data = progData();
     const records = [];
-    PROGRAMS[currentProgram].exercises.forEach(ex => {
-        let best = null;
-        getLoggedWeeks(ex.id).forEach(l => {
-            const date = (data[ex.id][l.week] || {}).date;
-            if (best !== null && l.value > best && !ex.assist && date && date >= monday && date <= sunday) records.push(ex.name);
-            best = best === null ? l.value : Math.max(best, l.value);
+    Object.keys(PROGRAMS).forEach(pid => {
+        const logs = [...((metaFor('_archive')[pid] || []).map(c => c && c.data).filter(Boolean)), ...(allData[pid] ? [allData[pid]] : [])];
+        PROGRAMS[pid].exercises.forEach(ex => {
+            let best = null;
+            logs.forEach(log => getLoggedWeeks(ex.id, log).forEach(l => {
+                const date = (log[ex.id][l.week] || {}).date;
+                if (best !== null && l.value > best && !ex.assist && date && date >= monday && date <= sunday) records.push(ex.name);
+                best = best === null ? l.value : Math.max(best, l.value);
+            }));
         });
     });
     return records;
@@ -1321,7 +1327,7 @@ function maybeShowRecap() {
     if (!active) return;
     allData._recapSeen = lastMonday;
     scheduleSave();
-    queueMoment(() => openRecap(lastMonday));
+    queueMoment(() => openRecap(lastMonday), true);
 }
 
 // ── Reminders: workout days, streaks at risk, steps (sent by the rest-push function) ──

@@ -7,7 +7,7 @@ window.__sbCalls = [];
         const q = {
             then(resolve, reject) { return Promise.resolve({ data: null, error: null }).then(resolve, reject); },
         };
-        ['select', 'eq', 'gt', 'gte', 'lt', 'lte', 'order', 'limit', 'maybeSingle', 'single', 'delete', 'insert', 'update', 'in']
+        ['select', 'eq', 'gt', 'gte', 'lt', 'lte', 'order', 'limit', 'maybeSingle', 'single', 'delete', 'insert', 'update', 'in', 'range']
             .forEach(name => { q[name] = () => q; });
         q.upsert = (row, options) => {
             window.__sbCalls.push({ table, op: 'upsert', row, options });

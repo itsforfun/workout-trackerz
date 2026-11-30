@@ -2130,6 +2130,62 @@
         }
     });
 
+    await check('Totals never go backwards: a new cycle keeps XP, all steps load, pop-ups stay calm', async () => {
+        const savedData = allData, savedProgram = currentProgram, savedSb = sb, savedSteps = stepData;
+        try {
+            allData = JSON.parse(JSON.stringify(savedData));
+            currentProgram = 'male';
+            const ex = PROGRAMS.male.exercises.find(e => e.id === 'db-bench');
+            const e = (kg, d) => ({ kg: String(kg), sets: [{ kg, reps: 10 }], date: addDays(todayStr(), -d) });
+            allData.male = { [ex.id]: { 0: e(20, 60), 1: e(22, 53), 2: e(24, 46) } };
+            allData._archive = { ...(allData._archive || {}), male: [] };
+            const before = playerStats();
+            archiveCycle('male');
+            const after = playerStats();
+            equal(after.records, before.records, 'records lost with a new cycle');
+            equal(after.tierPoints, before.tierPoints, 'tiers lost with a new cycle');
+            equal(Math.round(after.volume), Math.round(before.volume), 'volume lost with a new cycle');
+            // A first lift in the new cycle below the old best is not a record
+            allData.male[ex.id] = { 0: e(21, 1) };
+            equal(playerStats().records, before.records, 'a lift below the old best counted as a record');
+            // The week's records match the level's way of counting
+            allData.male[ex.id] = { 0: e(26, 0) };
+            equal(weekRecords(mondayOf(todayStr())).length, 1, 'a record this week, counted across cycles');
+            // Steps load in pages, so history beyond 1,000 days is all there
+            const rows = Array.from({ length: 1500 }, (_, i) => ({ date: addDays(todayStr(), -i), steps: 5000 }));
+            const pageQ = { _from: 0, select() { return pageQ; }, order() { return pageQ; },
+                range(a, b) { pageQ._from = a; pageQ._to = b; return pageQ; },
+                then(res) { return Promise.resolve({ data: rows.slice(pageQ._from, pageQ._to + 1), error: null }).then(res); } };
+            sb = { from: () => pageQ };
+            const { data: all } = await fetchStepPages('date, steps');   // loadSteps itself is stubbed in test mode
+            equal(all.length, 1500, 'steps older than 1,000 rows were cut off');
+            // At most two moments in a row; the rest are summed up
+            momentQueue.length = 0;
+            momentsHidden = 0;
+            momentsInRow = 0;
+            document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
+            ['recordMoment', 'celebrate'].forEach(id => document.getElementById(id).classList.remove('show'));
+            let shown = 0;
+            const fake = () => { shown++; };
+            const savedOpen = summaryOpen;
+            summaryOpen = true;
+            let level = 0;
+            for (let i = 0; i < 5; i++) queueMoment(() => fake());
+            queueMoment(() => { level++; }, true);   // a level-up or the recap, queued last
+            summaryOpen = savedOpen;
+            for (let i = 0; i < 5; i++) nextMoment();
+            equal(shown, 2, 'more than two pop-ups in a row');
+            equal(level, 1, 'the level-up (or recap) was dropped by the cap');
+            equal(momentsHidden, 0, 'the rest were not summed up');
+        } finally {
+            allData = savedData;
+            currentProgram = savedProgram;
+            sb = savedSb;
+            stepData = savedSteps;
+            momentQueue.length = 0;
+        }
+    });
+
     await check('Period check-in: women only, optional, lightens the session and is never saved', () => {
         const saved = userProfile;
         try {

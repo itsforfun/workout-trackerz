@@ -315,6 +315,7 @@ function resetAccountState() {
     cloudAt = null;
     stepData = {};
     stepsLoaded = false;
+    stepsFailed = false;
     heroStepsRequested = false;
     crew = null;
     crewState = 'idle';

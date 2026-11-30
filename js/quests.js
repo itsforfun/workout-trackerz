@@ -64,9 +64,17 @@ function questProgress(q, monday) {
     const days = weekDays(monday);
     const inWeek = d => d >= monday && d <= days[6];
     if (q.kind === 'lift') {
-        if (q.program !== currentProgram) return 0;
-        const ex = getExercise(q.exId);
-        return ex && strengthHistory(ex).some(p => inWeek(p.date) && p.value > q.best) ? 1 : 0;
+        // Counted on its own program, even after switching to another one this week (v3.9)
+        const prog = PROGRAMS[q.program];
+        const ex = prog && prog.exercises.find(e => e.id === q.exId);
+        if (!ex) return 0;
+        const saved = currentProgram;
+        currentProgram = q.program;
+        try {
+            return strengthHistory(ex).some(p => inWeek(p.date) && p.value > q.best) ? 1 : 0;
+        } finally {
+            currentProgram = saved;
+        }
     }
     if (q.kind === 'train' || q.kind === 'first') return allWorkoutDates().filter(inWeek).length;
     if (q.kind === 'cardio') return cardioMinutes(inWeek);
