@@ -635,6 +635,16 @@ const COACH_SCIENCE = [
         ],
     },
     {
+        title: 'Warm-up',
+        rule: 'Every lifting day opens with a few minutes of easy cardio, a handful of moving drills for the parts of the body that day loads (legs, hips, pushing, pulling), then two or three lighter sets of the first big lift, building toward your working weight.',
+        why: 'Moving drills and lighter sets of the main lift prepare you for heavy work: in reviews, warm-ups with dynamic movement and specific, heavier sets improved strength and power. Long static stretches held for a minute or more before lifting cost a few percent of performance; short holds followed by moving work make little difference.',
+        note: 'The ramp-up percentages (about 50%, 70% and 85% of your working weight) are a coaching convention, not a tested protocol. Warm-up drills are never logged and never count toward sets or progress.',
+        refs: [
+            ['Behm DG, Blazevich AJ, Kay AD, McHugh M. Appl Physiol Nutr Metab. 2016;41(1):1–11.', 'Acute effects of muscle stretching on physical performance, range of motion, and injury incidence in healthy active individuals: a systematic review', '10.1139/apnm-2015-0235'],
+            ['McCrary JM, Ackermann BJ, Halaki M. Br J Sports Med. 2015;49(14):935–942.', 'A systematic review of the effects of upper body warm-up on performance and injury', '10.1136/bjsports-2014-094228'],
+        ],
+    },
+    {
         title: 'Missed sessions',
         rule: 'If you do a later session first, the one you skipped comes next (B instead of A → A, then C). If a missed or shortened session leaves a muscle short of what your program plans for it this week (up to 10 sets), its next session offers one extra set, which you can add or skip.',
         why: 'When the total weekly sets are the same, training a muscle once or several times a week builds about the same amount of muscle, so what matters after a missed day is getting the week’s sets back, not the exact day.',

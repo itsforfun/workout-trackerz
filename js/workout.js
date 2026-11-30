@@ -102,6 +102,35 @@ function resumeWorkout() {
 }
 
 // Banner above the exercises: layoff notice and the effort rule (coach-rules programs)
+// The day's warm-up at the top of workout mode (v3.5): folded, ticks are for you only, "Done" puts it away. The
+// ramp-up uses the first set's actual starting weight (after a lighter day, a deload or a swap). Never logged.
+function workoutWarmupHtml() {
+    const w = activeWorkout;
+    // Gone once Done is tapped or the first set is ticked (also for a workout already under way)
+    if (w.warmupDone || Object.values(w.rows).some(rows => rows.some(r => r.done))) return '';
+    const prog = PROGRAMS[currentProgram];
+    const slots = Object.keys(w.rows);
+    const exercises = slots.map(slot => workoutExercise(slot));
+    const wu = warmupFor(prog, w.day, exercises);
+    const target = rampTarget(exercises);
+    const slot = target ? slots[exercises.indexOf(target)] : null;
+    const first = slot && (w.rows[slot] || [])[0];
+    const ramp = rampLine(target, first ? first.kg : '');
+    return `
+        <details class="wo-warmup mobility-card warmup-card">
+            <summary><h3>${escapeHtml(tr(`Warm-up · ~${warmupMinutes(wu, ramp)} min`))}</h3>
+                <button class="wo-warmup-done" onclick="event.preventDefault(); event.stopPropagation(); finishWarmup()">Done</button></summary>
+            ${warmupItemsHtml(wu, ramp)}
+        </details>`;
+}
+
+function finishWarmup() {
+    haptic();
+    activeWorkout.warmupDone = true;
+    persistActiveWorkout();
+    renderWorkout();
+}
+
 function workoutBannerHtml() {
     const lines = [];
     if (activeWorkout.layoffDays) {
@@ -120,7 +149,7 @@ function renderWorkout() {
     document.getElementById('workoutTitle').textContent = prog.days[w.day];
     const body = document.getElementById('workoutBody');
 
-    body.innerHTML = workoutBannerHtml() + Object.entries(w.rows).map(([exId, rows]) => {
+    body.innerHTML = workoutBannerHtml() + workoutWarmupHtml() + Object.entries(w.rows).map(([exId, rows]) => {
         const ex = workoutExercise(exId);
         const p = getPrescription(ex);
         const progression = getProgression(ex);

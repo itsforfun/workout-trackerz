@@ -1934,6 +1934,53 @@
         }
     });
 
+    await check('Warm-ups fit each day: every region the day loads is prepared, ramp-up on the first big lift, real plate steps', () => {
+        const lifting = Object.entries(PROGRAMS).filter(([, prog]) => !isCardioProgram(prog) && prog.exercises.length);
+        lifting.forEach(([id, prog]) => {
+            prog.days.forEach((dayName, day) => {
+                const exercises = prog.exercises.filter(ex => ex.day === day);
+                if (!exercises.length) return;
+                const wu = warmupFor(prog, day, exercises);
+                wu.regions.forEach(r => assert(wu.drills.some(([, , tag]) => warmupCovers(tag, r)), `${id} ${dayName}: nothing prepares ${r}`));
+                assert(wu.drills.length <= 7, `${id} ${dayName}: warm-up too long (${wu.drills.length} drills)`);
+                const target = rampTarget(exercises);
+                if (exercises.some(ex => isCompound(ex) && !isRepsBased(ex) && !ex.assist)) {
+                    assert(isCompound(target), `${id} ${dayName}: ramp-up on ${target.name}, not the first big lift`);
+                }
+            });
+        });
+        // Skadi: knee-control items only on leg days, shoulder prep on the arms and shoulders day
+        const skadi = PROGRAMS.skadi;
+        const names = day => warmupFor(skadi, day).drills.map(([n]) => n);
+        assert(!names(1).includes('Banded lateral walk'), 'no glute warm-up before Back & abs');
+        assert(names(0).includes('Banded lateral walk'), 'knee control stays on leg days');
+        assert(warmupFor(skadi, 3).drills.some(([, , tag]) => warmupCovers(tag, 'push')), 'shoulder prep before Arms & shoulders');
+        assert(rampTarget(skadi.exercises.filter(ex => ex.day === 0)).name !== 'Leg Extension', 'the ramp-up is not on leg extensions');
+        // Ramp-up sets: lighter than the working weight, rising, on the lift's step, never under the empty bar
+        const squat = PROGRAMS.male.exercises.find(ex => ex.id === 'back-squat');
+        const ramp = rampSets(squat, 100);
+        equal(ramp.map(r => r.kg).join(), '50,70,85', '50 / 70 / 85% of 100 kg');
+        ramp.forEach(r => assert(Math.abs(r.kg / 2.5 - Math.round(r.kg / 2.5)) < 1e-9, `${r.kg} is not on a 2.5 kg step`));
+        assert(rampSets(squat, 30).every(r => r.kg >= 20 && r.kg < 30), 'a light barbell day starts at the empty bar');
+        equal(rampSets(squat, '').length, 0, 'no working weight yet: no numbers made up');
+        // A program built by hand or generated gets a warm-up too
+        const custom = { days: ['A'], exercises: [{ id: 'x', day: 0, name: 'Barbell Bench Press', unit: 'kg' }] };
+        assert(warmupFor(custom, 0).drills.some(([, , tag]) => tag === 'push'), 'custom programs get push prep');
+        // Workout mode shows it at the top until Done
+        const savedProgram = currentProgram;
+        currentProgram = 'male';
+        todayDay = 2;
+        activeWorkout = null;
+        beginWorkout(null);
+        assert(document.querySelector('#workoutBody .wo-warmup'), 'the warm-up is at the top of workout mode');
+        finishWarmup();
+        assert(!document.querySelector('#workoutBody .wo-warmup'), 'Done puts it away');
+        activeWorkout = null;
+        currentProgram = savedProgram;
+        showScreen('app');
+        assert(COACH_SCIENCE.some(sec => sec.title === 'Warm-up'), 'How the coach works explains it');
+    });
+
     await check('Workout mode: remove a set, skip the rest, or one set of each when short on time', () => {
         activeWorkout = null;
         beginWorkout(null);

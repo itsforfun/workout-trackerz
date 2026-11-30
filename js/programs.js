@@ -118,12 +118,16 @@ const PROGRAMS = {
         weekPlan: { 1: 0, 2: 'cardio', 3: 1, 4: 'cardio', 5: 2, 6: 'rest', 0: 'rest' },
         // Joint-friendly: easy Zone 2 on cardio days, Zone 1 walks on rest days
         cardioZones: { cardio: [2], rest: [1] },
+        // Items: [name, dose, region it prepares, days it belongs to (optional)]; the rest is filled from the day (warmupFor)
         warmup: {
-            common: [['Bike or incline walk', '4 min'], ['Couch stretch', '30 s per side']],
-            days: [
-                [['Single-leg balance', '2 × 30 s per leg'], ['Dead bug', '2 × 8 per side']],
-                [['Slow single-leg calf raise', '2 × 12 per leg'], ['Glute bridge', '2 × 10']],
-                [['Ankle wall stretch', '10 per side'], ['Standing knee march', '2 × 10 per leg']],
+            general: ['Bike or incline walk', '4 min'],
+            items: [
+                ['Couch stretch', '30 s per side', 'lower'],
+                ['Ankle wall stretch', '10 per side', 'lower', [0]],
+                ['Single-leg balance', '2 × 30 s per leg', 'lower', [0]],
+                ['Glute bridge', '2 × 10', 'lower', [1]],
+                ['Dead bug', '2 × 8 per side', 'all', [1]],
+                ['Standing knee march', '2 × 10 per leg', 'lower', [2]],
             ],
             note: 'Balance progression: eyes open → eyes closed → standing on a cushion.',
         },
@@ -161,9 +165,13 @@ const PROGRAMS = {
         weekPlan: { 1: 0, 2: 1, 3: 'cardio', 4: 2, 5: 'cardio', 6: 3, 0: 'rest' },
         cardioZones: { cardio: [2], rest: [1] },
         warmup: {
-            common: [['Banded lateral walk', '2 × 15 steps each way'], ['Glute bridge', '2 × 12'], ['Single-leg balance', '2 × 30 s per leg'], ['Ankle wall stretch', '10 per side']],
-            days: [[], [], [], []],
-            note: 'The lateral walk and balance work build knee control: keep them every session. Training helps knees that cave in when you move; it does not change bone alignment.',
+            items: [
+                ['Banded lateral walk', '2 × 15 steps each way', 'knee'],
+                ['Glute bridge', '2 × 12', 'lower'],
+                ['Single-leg balance', '2 × 30 s per leg', 'knee'],
+                ['Ankle wall stretch', '10 per side', 'knee'],
+            ],
+            note: 'The lateral walk and balance work build knee control: keep them on every leg day. Training helps knees that cave in when you move; it does not change bone alignment.',
         },
         exercises: [
             // Day 1: glutes and quads
@@ -208,8 +216,14 @@ const PROGRAMS = {
         weekPlan: { 1: 0, 2: 'cardio', 3: 1, 4: 'cardio', 5: 0, 6: 'rest', 0: 'rest' },
         cardioZones: { cardio: [2], rest: [1] },
         warmup: {
-            common: [['Short-foot hold', '2 × 20 s per foot'], ['Wall angels', '10'], ['Chin tucks', '10, 2 s hold'], ['Dead bug', '8 per side'], ['Glute bridge', '12'], ['Band pull-apart', '15']],
-            days: [[], []],
+            items: [
+                ['Short-foot hold', '2 × 20 s per foot', 'lower'],
+                ['Wall angels', '10', 'upper'],
+                ['Chin tucks', '10, 2 s hold', 'all'],
+                ['Dead bug', '8 per side', 'all'],
+                ['Glute bridge', '12', 'lower'],
+                ['Band pull-apart', '15', 'upper'],
+            ],
             note: 'Alignment primer: lift the arch without curling the toes, knee over the second toe, ribs stacked over the pelvis, chin gently tucked. Cool down with a hip flexor lunge stretch, a doorway chest stretch and a calf stretch. This improves posture and control; it does not change bone shape or promise to cure pain.',
         },
         exercises: [
@@ -245,8 +259,14 @@ const PROGRAMS = {
         weekPlan: { 1: 0, 2: 'cardio', 3: 1, 4: 'cardio', 5: 0, 6: 'rest', 0: 'rest' },
         cardioZones: { cardio: [2], rest: [1] },
         warmup: {
-            common: [['Short-foot hold', '2 × 20 s per foot'], ['Wall angels', '10'], ['Chin tucks', '10, 2 s hold'], ['Dead bug', '8 per side'], ['Glute bridge', '12'], ['Band pull-apart', '15']],
-            days: [[], []],
+            items: [
+                ['Short-foot hold', '2 × 20 s per foot', 'lower'],
+                ['Wall angels', '10', 'upper'],
+                ['Chin tucks', '10, 2 s hold', 'all'],
+                ['Dead bug', '8 per side', 'all'],
+                ['Glute bridge', '12', 'lower'],
+                ['Band pull-apart', '15', 'upper'],
+            ],
             note: 'Alignment primer: lift the arch without curling the toes, knee over the second toe, ribs stacked over the pelvis, chin gently tucked. Cool down with a hip flexor lunge stretch, a doorway chest stretch and a calf stretch. This improves posture and control; it does not change bone shape or promise to cure pain.',
         },
         exercises: [

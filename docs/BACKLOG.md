@@ -12,6 +12,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Item | What's left |
 |---|---|
 | Body colours in four steps (v3.1) | See it on the iPhone in daylight and with Settings → Accessibility → Colour Filters → Greyscale; ask a tester which muscle needs more work this week |
+| Warm-ups (v3.5) | Ask the tester who reported the mismatch to look again; see the workout-mode warm-up on the iPhone |
 | Missed sessions (v3.4) | Try a swap week on the iPhone (do B before A): Today should say Catch-up and then A; see whether the top-up line ever feels naggy. |
 | Matched 3D pair (v3.3) | See both figures on the iPhone (Settings → Experience → Body figure); a woman tester approves the female figure; load time on mobile data. Ideas not built: Draco compression (~70% smaller files), a contour texture for more detail |
 | Wander breaks (v3.0) | Try a work day with it on: are 10-minute walks after 45 min realistic, do reminders land at bad times? Ask testers whether it feels helpful or nagging; watch weekday steps. Ideas from the coach not built yet: a "Desk days" option in profile setup, a walking-break Trial, a 2-minute desk mobility routine |
@@ -39,9 +40,6 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Exercise guide (v1.39) | The owner finds the stick-figure demos inaccurate; still deciding on licensed demos (exercise.com, ExRx.net, MuscleWiki, WorkoutLabs). Body map and muscle library done in v1.47 |
 
 ## Next — not started
-
-**Warm-ups (audit 2026-11-29)**
-- Per-day warm-ups from the day's muscles (lower / push / pull), ramp-up sets on the first compound (not the first exercise), a warm-up step in workout mode, defaults for custom and generated programs, a check that every day's warm-up covers its muscles. Found: Forge, Freyja, Anvil, Valkyrie and custom programs have none although the fold-out says "warm-up"; Skadi shows a glute warm-up before Back & abs and Arms & shoulders; the ramp goes on exercises[0] (leg extension, lateral raise); Wayfarer's items don't follow its days; reps-based home lifts get a meaningless ramp line. User report: "warm-ups sometimes don't match the workout".
 
 **Learning from use**
 - Anonymous behaviour report for the idea coach: a read-only SQL query that turns `user_data`, `step_counts`, `error_log` and `pro_waitlist` into totals only (first-workout drop-off, programs dropped, when people stop, quest/saga use, unused features); the owner exports it as CSV and the idea coach reads it. Add one line to the privacy page at the same time. Owner said "later" (suggested 2026-11-25)
@@ -148,6 +146,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | 3.2 | First female 3D figure and the Body figure setting (Automatic / Female / Male) |
 | 3.3 | Matched pair of 3D figures (male and female from one base body, same style): smooth borders, grooves, rounded muscle groups; BodyParts3D retired |
 | 3.4 | Missed sessions: rotation in rounds (a skipped session comes next, Catch-up label), projected top-up of one set for muscles a missed or trimmed session left short; balance over time: swaps counted for what they train, a muscle left 10+ days or short 2 of 3 weeks is named on the coach card and in the recap |
+| 3.5 | Warm-ups that fit the day: built from each day's muscles (lower, knee, hinge, push, pull), program items tagged by region, ramp-up on the first big lift with real plate steps, a warm-up step in workout mode, custom programs included |
 | 1.82 | Sets per muscle on Progress: weekly hard sets per muscle against 10–20, with the source |
 | 1.81 | Stall ladder for every program: +1 rep, +1 set, slower tempo, drop set (isolation only), then a reset |
 | 1.80 | Odyr's Journal: a short story in Odyr's voice at every landmark, revealed line by line, read aloud by the phone's voice |

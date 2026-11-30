@@ -2540,3 +2540,8 @@ body:has(.rest-bar.show.has-tale) #workoutScreen .workout-body { padding-bottom:
 .insight .insight-act { flex:none; padding:6px 12px; border:0; border-radius:999px; background:rgba(230,184,74,0.14); color:var(--accent); font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; }
 .insight p.tappable, .focus-kicker.tappable { cursor:pointer; }
 .focus-kicker.tappable { text-decoration:underline dotted rgba(230,184,74,0.5); text-underline-offset:3px; }
+
+/* Warm-up at the top of workout mode (v3.5) */
+.wo-warmup { margin:0 0 var(--s3); }
+.wo-warmup summary { display:flex; align-items:center; justify-content:space-between; gap:var(--s2); }
+.wo-warmup .wo-warmup-done { flex:none; padding:6px 14px; border:0; border-radius:999px; background:rgba(230,184,74,0.14); color:var(--accent); font:inherit; font-size:0.8rem; font-weight:600; cursor:pointer; }

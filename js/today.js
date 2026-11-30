@@ -335,29 +335,120 @@ function renderWeekPlan() {
 }
 
 // Warm-up for the selected day, plus the effort and pain rules
+// ── Warm-ups (v3.5): built from the day's own exercises ──
+// Easy cardio, then a few dynamic drills for each region the day loads (lower body, hip hinge, pushing, pulling), then
+// ramp-up sets on the day's first big lift. A program's own items (Skadi's knee control, Hearth's alignment primer)
+// carry a region tag and show only on days that load it. Dynamic drills and specific warm-up sets prepare for
+// lifting; long static stretches before lifting cost a little strength (Behm 2016, McCrary 2015).
+const WARMUP_GENERAL = { gym: ['Easy bike, rower or brisk walk', '3 min'], home: ['March in place or brisk walk', '3 min'] };
+const WARMUP_DRILLS = {
+    lower: [['Bodyweight squat', '10'], ['Leg swings', '10 per leg']],
+    hinge: [['Hip hinge drill', '10']],
+    push: [['Arm circles', '10 each way'], ['Scap push-up', '10']],
+    pull: [['Band pull-apart', '15'], ['Dead hang or scap pull-up', '20 s or 8']],
+};
+const WARMUP_REGIONS = ['lower', 'hinge', 'push', 'pull'];   // 'knee' is filled by the lower-body drills
+
+// Which regions a list of exercises loads, from their main muscles and movement
+function warmupRegions(exercises) {
+    const regions = new Set();
+    exercises.forEach(ex => {
+        const main = exerciseMuscles(ex.name).main;
+        if (main.some(g => LOWER_BODY.includes(g))) regions.add('lower');
+        if (main.includes('qd')) regions.add('knee');   // knee-bending lifts (squats, lunges, presses, extensions)
+        if (main.some(g => ['ch', 'tr', 'sh'].includes(g))) regions.add('push');
+        if (main.some(g => ['ub', 'bi', 'tp'].includes(g))) regions.add('pull');
+        if (main.includes('lb') || guideMove(ex.name) === 'hinge') regions.add('hinge');
+    });
+    return regions;
+}
+
+// Does an item's tag prepare this region? ('upper' = pushing and pulling; 'knee' = knee control, part of lower-body
+// prep; 'all' prepares nothing in particular)
+function warmupCovers(tag, region) {
+    return tag === region || (tag === 'upper' && (region === 'push' || region === 'pull'))
+        || (tag === 'knee' && region === 'lower') || (tag === 'lower' && region === 'knee');
+}
+
+function warmupFor(prog, day, exercises = prog.exercises.filter(ex => ex.day === day)) {
+    const regions = warmupRegions(exercises);
+    const fits = ([, , tag, days]) => (!days || days.includes(day)) &&
+        (tag === 'all' || (tag === 'knee' ? regions.has('knee') : [...regions].some(r => warmupCovers(tag, r))));
+    const drills = ((prog.warmup && prog.warmup.items) || []).filter(fits).map(([n, d, tag]) => [n, d, tag]);
+    // Fill any region nothing prepares yet with the standard drills (one each on busy days, two otherwise)
+    WARMUP_REGIONS.forEach(r => {
+        if (!regions.has(r) || drills.some(([, , tag]) => warmupCovers(tag, r))) return;
+        const busy = WARMUP_REGIONS.filter(x => regions.has(x)).length > 2;
+        const take = r === 'hinge' || busy ? 1 : 2;
+        WARMUP_DRILLS[r].filter(([n]) => !drills.some(([m]) => m === n)).slice(0, take).forEach(([n, d]) => drills.push([n, d, r]));
+    });
+    const general = (prog.warmup && prog.warmup.general) || (prog.home ? WARMUP_GENERAL.home : WARMUP_GENERAL.gym);
+    return { general, drills, regions: [...regions], note: (prog.warmup && prog.warmup.note) || '' };
+}
+
+// The lift that gets ramp-up sets: the day's first weighted compound, else its first weighted lift
+function rampTarget(exercises) {
+    const weighted = ex => !isRepsBased(ex) && !ex.assist && ex.unit !== 'kg+';
+    return exercises.find(ex => isCompound(ex) && weighted(ex))
+        || exercises.find(weighted)
+        || exercises[0] || null;
+}
+
+// Ramp-up sets toward today's working weight (display units), rounded to the lift's step; at least the empty bar
+function rampSets(ex, working) {
+    if (!ex || isRepsBased(ex) || ex.assist) return [];
+    const w = parseFloat(working);
+    if (!(w > 0)) return [];
+    const step = usesLb() ? LB_INCREMENT[ex.unit] : KG_INCREMENT[ex.unit];
+    const bar = ex.bar ? (usesLb() ? 45 : 20) : 0;
+    const plan = w >= 4 * step ? [[0.5, 8], [0.7, 4], [0.85, 2]] : [[0.5, 8]];
+    const sets = [];
+    plan.forEach(([pct, reps]) => {
+        const kg = Math.max(bar, step, Math.round((w * pct) / step) * step);
+        if (kg < w && !sets.some(s => s.kg === kg)) sets.push({ kg, reps });
+    });
+    return sets;
+}
+
+// One line for the ramp-up: [name, dose]
+function rampLine(ex, working) {
+    if (!ex) return null;
+    if (isRepsBased(ex) || ex.assist) return [tr(`Easy set of ${tr(ex.name)}`), tr('5 reps')];
+    const sets = rampSets(ex, working);
+    if (!sets.length) {
+        // At or under the empty bar there's nothing lighter to ramp through: one easy set
+        return parseFloat(working) > 0
+            ? [tr(`Easy set of ${tr(ex.name)}`), tr('8 reps, light')]
+            : [tr(`Light set of ${tr(ex.name)}`), tr('8 reps, about half your working weight')];
+    }
+    const unit = tr(setWeightUnit(ex));
+    return [tr(`Ramp-up: ${tr(ex.name)}`), sets.map(s => `${formatNum(s.kg)} ${unit} × ${s.reps}`).join(' · ')];
+}
+
+function warmupMinutes(wu, ramp) {
+    return Math.max(4, Math.round(3 + wu.drills.length * 0.75 + (ramp ? 2 : 0)));
+}
+
+function warmupItemsHtml(wu, ramp) {
+    return [wu.general, ...wu.drills, ...(ramp ? [ramp] : [])].map(([name, dose]) => `
+        <label class="mobility-item"><input type="checkbox"> ${escapeHtml(tr(name))} <small>${escapeHtml(tr(dose))}</small></label>`).join('');
+}
+
 function renderWarmup(exercises) {
     const el = document.getElementById('warmupCard');
     const prog = PROGRAMS[currentProgram];
-    if (!prog.warmup) {
+    if (!exercises.length) {
         el.innerHTML = '';
         return;
     }
-    // Two light build-up sets of the first lift, at about 50% and 75% of today's weight
-    const first = exercises[0];
-    const working = first ? parseFloat(workoutPrefill(first).kg) : NaN;
-    const unit = first ? setWeightUnit(first) : '';
-    const rampText = working > 0
-        ? `${formatNum(Math.round(working * 0.5))} ${unit} × 8, then ${formatNum(Math.round(working * 0.75))} ${unit} × 4`
-        : 'building to your working weight';
-    const items = [...prog.warmup.common, ...prog.warmup.days[todayDay],
-        [`2 light sets of ${first ? first.name : 'the first lift'}`, rampText]];
+    const wu = warmupFor(prog, todayDay, exercises);
+    const target = rampTarget(exercises);
+    const ramp = rampLine(target, target ? workoutPrefill(target).kg : '');
     el.innerHTML = `
         <details class="mobility-card warmup-card">
-            <summary><h3>Warm-up · ~6 min</h3><span class="warmup-hint">Tap to open</span></summary>
-            ${items.map(([name, dose]) => `
-                <label class="mobility-item"><input type="checkbox"> ${escapeHtml(name)} <small>${escapeHtml(dose)}</small></label>
-            `).join('')}
-            <p class="warmup-note">${escapeHtml(prog.warmup.note)}</p>
+            <summary><h3>${escapeHtml(tr(`Warm-up · ~${warmupMinutes(wu, ramp)} min`))}</h3><span class="warmup-hint">Tap to open</span></summary>
+            ${warmupItemsHtml(wu, ramp)}
+            ${wu.note ? `<p class="warmup-note">${escapeHtml(wu.note)}</p>` : ''}
             <p class="warmup-note"><strong>Effort:</strong> stop every set with 1–3 reps in reserve.
                 <strong>Pain:</strong> up to ~3/10 that settles by the next day is fine. Sharp pain, or pain that gets worse session to session, means back off that exercise.</p>
             <p class="warmup-note">See a physio for back pain running down a leg, numbness or tingling, or an ankle that keeps giving way.</p>
