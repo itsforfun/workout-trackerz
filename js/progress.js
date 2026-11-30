@@ -133,6 +133,7 @@ function renderProgress() {
     renderPart('overview', renderOverview);
     if (liftDay === null || liftDay >= prog.days.length) liftDay = lastLiftDay(prog);
     renderPart('lifts', renderLifts);
+    renderPart('history', renderHistory);
     if (hasData && !isCardioProgram(prog)) todayTip('progress');
 }
 
@@ -740,3 +741,151 @@ function scrollToCard(id) {
     const card = document.getElementById(id);
     if (card) window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - 90, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 }
+
+// ════════════════════════════════════════════
+//  HISTORY (v4.1): every workout of this program, newest first. Open one to fix a number or delete it.
+//  A workout is its `_sessions` entry plus the sets logged that day under its exercises (this cycle or an archived one).
+// ════════════════════════════════════════════
+
+const HISTORY_SHOWN = 5;
+let historyAll = false;   // "Show all" tapped
+let historyOpen = null;   // { program, session, refs }
+
+function historySessions(programId = currentProgram) {
+    return (metaFor('_sessions')[programId] || []).filter(s => s && s.type === 'workout').slice().reverse();
+}
+
+function renderHistory() {
+    const list = historySessions();
+    document.getElementById('historyHead').style.display = list.length ? '' : 'none';
+    const el = document.getElementById('historyList');
+    if (!list.length) { el.innerHTML = ''; return; }
+    const prog = PROGRAMS[currentProgram];
+    const shown = historyAll ? list : list.slice(0, HISTORY_SHOWN);
+    el.innerHTML = shown.map(s => {
+        const key = workoutKey(currentProgram, s);
+        const day = prog.days[s.day] || '';
+        const what = s.sets === 1 ? '1 set' : s.sets ? `${s.sets} sets` : s.minutes ? `${s.minutes} min` : '';
+        return `<button class="hist-row" onclick="openHistory('${escapeHtml(key)}')">
+            <span><strong>${escapeHtml(tr(day))}</strong><small>${escapeHtml(prettyDay(s.date))}</small></span>
+            <span class="hist-meta">${escapeHtml(what)}${s.sets && s.minutes ? ` · ${s.minutes} min` : ''}</span>
+        </button>`;
+    }).join('') + (list.length > HISTORY_SHOWN && !historyAll
+        ? `<button class="hist-more" onclick="historyAll = true; renderHistory();">Show all ${list.length}</button>` : '');
+}
+
+function prettyDay(date) {
+    return parseDate(date).toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short', ...(date.slice(0, 4) !== todayStr().slice(0, 4) ? { year: 'numeric' } : {}) });
+}
+
+// The logged sets of one workout: every session object (by reference) dated that day under that day's exercises.
+// Swaps (`slot~slug`) belong to their slot's day; exercises of other days are left out, so two workouts of the
+// same program on one day stay apart.
+function historyRefs(programId, session) {
+    const prog = PROGRAMS[programId];
+    // The same day done twice on one date: the sets can't be told apart, so none are claimed
+    const twin = (metaFor('_sessions')[programId] || []).some(s => s && s !== session && s.type === 'workout' && s.date === session.date && s.day === session.day);
+    if (twin) return [];
+    const logs = [allData[programId], ...((metaFor('_archive')[programId] || []).map(c => c && c.data))].filter(Boolean);
+    const refs = [];
+    logs.forEach(log => Object.entries(log).forEach(([exId, weeks]) => {
+        if (!weeks || typeof weeks !== 'object') return;
+        const slot = exId.split('~')[0];
+        const ex = prog.exercises.find(e => e.id === slot);
+        if (!ex || (typeof session.day === 'number' && ex.day !== session.day)) return;   // unknown or another day's
+        Object.entries(weeks).forEach(([week, entry]) => {
+            if (!entry || typeof entry !== 'object') return;
+            const own = [entry, ...(Array.isArray(entry.earlier) ? entry.earlier : [])];
+            own.forEach(ref => {
+                if (ref && ref.date === session.date && entrySets(ref)) {
+                    refs.push({ log, exId, week, entry, ref, ex, name: loggedExerciseName(prog, exId, ref) });
+                }
+            });
+        });
+    }));
+    return refs;
+}
+
+function openHistory(key) {
+    const session = programSessions().find(s => s && s.type === 'workout' && workoutKey(currentProgram, s) === key);
+    if (!session) return;
+    haptic();
+    const refs = historyRefs(currentProgram, session);
+    historyOpen = { program: currentProgram, session, refs };
+    const prog = PROGRAMS[currentProgram];
+    document.getElementById('historyTitle').textContent = tr(prog.days[session.day] || prog.name);
+    document.getElementById('historyDate').textContent = `${prettyDay(session.date)}${session.minutes ? ` · ${session.minutes} min` : ''}`;
+    document.getElementById('historyBody').innerHTML = refs.length ? refs.map((r, ri) => {
+        const ex = r.ex;
+        const unit = isRepsBased(ex) ? unitLabel('+kg') : unitLabel(ex.unit || 'kg');
+        const reps = repWord(ex) === 'sec' ? tr('sec') : tr('reps');
+        return `<div class="hist-ex">
+            <div class="hist-ex-name">${escapeHtml(tr(r.name))}</div>
+            ${r.ref.sets.map((set, si) => `<div class="hist-set">
+                <span class="hist-n">${si + 1}</span>
+                <label><input inputmode="decimal" id="hs_${ri}_${si}_kg" value="${escapeHtml(kgToDisplay(set.kg))}"><small>${escapeHtml(unit)}</small></label>
+                <label><input inputmode="numeric" id="hs_${ri}_${si}_reps" value="${escapeHtml(String(set.reps))}"><small>${escapeHtml(reps)}</small></label>
+            </div>`).join('')}
+        </div>`;
+    }).join('') : `<p class="hist-none">${escapeHtml(tr('No sets saved with this workout.'))}</p>`;
+    document.getElementById('historySave').style.display = refs.length ? '' : 'none';
+    document.getElementById('historyModal').classList.add('active');
+}
+
+function closeHistory() {
+    document.getElementById('historyModal').classList.remove('active');
+    historyOpen = null;
+}
+
+function saveHistoryWorkout() {
+    if (!historyOpen) return;
+    let sets = 0;
+    historyOpen.refs.forEach((r, ri) => {
+        const before = JSON.stringify(r.ref.sets);
+        const next = r.ref.sets.map((set, si) => {
+            // Only numbers that were changed are rewritten (lb ↔ kg rounding must not drift untouched weights)
+            const kgText = document.getElementById(`hs_${ri}_${si}_kg`).value.trim();
+            const repsText = document.getElementById(`hs_${ri}_${si}_reps`).value.trim();
+            const kg = kgText === String(kgToDisplay(set.kg)) ? null : displayToKg(kgText);
+            const reps = repsText === String(set.reps) ? NaN : parseInt(repsText);
+            return { ...set, kg: kg !== null && kg >= 0 ? String(kg) : set.kg, reps: reps >= 0 ? String(reps) : set.reps };
+        }).filter(set => parseInt(set.reps) > 0);
+        if (JSON.stringify(next) === before) { sets += next.length; return; }   // untouched: nothing rewritten
+        if (!next.length) { removeSessionFromLog(r.log, r.exId, r.week, r.ref, r.ex); return; }   // every set at 0 reps
+        r.ref.sets = next;
+        r.ref.editedAt = Date.now();   // wins over an older copy on another device
+        sets += next.length;
+        refreshEntryKg(r.log[r.exId][r.week], r.ex);
+    });
+    historyOpen.session.sets = sets;
+    afterHistoryChange('Workout updated');
+}
+
+function deleteHistoryWorkout() {
+    if (!historyOpen) return;
+    if (!confirm(tr('Delete this workout and its sets? This can’t be undone.'))) return;
+    const { program, session, refs } = historyOpen;
+    removeWorkout(program, session, refs);
+    afterHistoryChange('Workout deleted');
+}
+
+// Removes a workout: its session (and, on a cardio program, the zone minutes it logged), its sets, and remembers it
+// in `_deletedWorkouts` so another device's copy can't bring it back
+function removeWorkout(program, session, refs = historyRefs(program, session)) {
+    // Earlier sessions first, then leading ones, so a week is never handed over twice
+    refs.slice().sort((a, b) => (a.ref === a.entry) - (b.ref === b.entry)).forEach(r => removeSessionFromLog(r.log, r.exId, r.week, r.ref, r.ex));
+    const sessions = metaFor('_sessions')[program] || [];
+    const planned = PROGRAMS[program] && PROGRAMS[program].type === 'cardio';
+    metaFor('_sessions')[program] = sessions.filter(s => s !== session && !(planned && s.type === 'cardio' && s.planned && s.date === session.date));
+    if (!Array.isArray(allData._deletedWorkouts)) allData._deletedWorkouts = [];
+    allData._deletedWorkouts.push(workoutKey(program, session));
+}
+
+function afterHistoryChange(message) {
+    closeHistory();
+    haptic();
+    scheduleSave();
+    refreshAllViews();
+    showToast(message);
+}
+

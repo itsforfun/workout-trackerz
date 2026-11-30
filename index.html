@@ -494,6 +494,10 @@
                 </details>
             </div>
 
+            <!-- Every workout, newest first: open one to fix a number or delete it (js/progress.js) -->
+            <div class="section-head" id="historyHead"><h3>History</h3><span>Tap a workout to fix or delete it</span></div>
+            <div class="history-list" id="historyList"></div>
+
             <div class="pro-card" data-pro-card></div>
         </div>
     </div>
@@ -886,6 +890,20 @@
 <div class="modal-overlay" id="badgeModal">
     <div class="modal badge-modal">
         <div id="badgeBody"></div>
+    </div>
+</div>
+
+<!-- One past workout: its sets, editable, or delete it (js/progress.js) -->
+<div class="modal-overlay" id="historyModal">
+    <div class="modal">
+        <h2 id="historyTitle"></h2>
+        <p class="hist-date" id="historyDate"></p>
+        <div class="hist-body" id="historyBody"></div>
+        <button class="hist-delete" id="historyDelete" onclick="deleteHistoryWorkout()">Delete this workout</button>
+        <div class="modal-actions">
+            <button class="btn" onclick="closeHistory()">Cancel</button>
+            <button class="btn btn-primary" id="historySave" onclick="saveHistoryWorkout()">Save</button>
+        </div>
     </div>
 </div>
 

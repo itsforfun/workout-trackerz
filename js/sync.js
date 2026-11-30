@@ -38,8 +38,45 @@ function indexDataToIds(indexData, programId) {
 // ticks); a logged lift for a week is kept whole, the more recent one winning; anything else: this device wins.
 // cloudAt = the cloud's updated_at this device last read or wrote; equal means nobody else saved in between.
 let cloudAt = null;
-const UNION_LISTS = new Set(['_sessions', '_bodyweight', '_archive', '_badgeLog', '_habits']);
+const UNION_LISTS = new Set(['_sessions', '_bodyweight', '_archive', '_badgeLog', '_habits', '_deletedWorkouts']);
 const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// A workout's identity, for deletions that must hold across devices (v4.1): its own id (from v4.1 on), else
+// program, date, day and start hour for older workouts
+function workoutKey(program, s) {
+    return s.id ? `${program}|${s.id}` : `${program}|${s.date}|${s.day}|${s.startHour !== undefined ? s.startHour : ''}`;
+}
+
+// Workouts deleted on either device stay deleted: their sessions, and their sets in every cycle (current and
+// archived) under that day's exercises. When another kept workout shares the date and day, the sets are left alone
+// (they can't be told apart). A cardio program's planned zone minutes of that date go with it.
+function dropDeletedWorkouts(data) {
+    const gone = new Set(Array.isArray(data._deletedWorkouts) ? data._deletedWorkouts : []);
+    if (!gone.size || !isPlainObject(data._sessions)) return data;
+    Object.keys(data._sessions).forEach(program => {
+        const list = data._sessions[program];
+        if (!Array.isArray(list)) return;
+        const removed = list.filter(s => s && s.type === 'workout' && gone.has(workoutKey(program, s)));
+        if (!removed.length) return;
+        const kept = list.filter(s => !removed.includes(s));
+        const prog = PROGRAMS[program];
+        const cardioProgram = prog && prog.type === 'cardio';
+        const clear = removed.filter(r => !kept.some(k => k && k.type === 'workout' && k.date === r.date && k.day === r.day));
+        data._sessions[program] = kept.filter(s => !(cardioProgram && s && s.type === 'cardio' && s.planned && clear.some(r => r.date === s.date)));
+        if (!prog || !clear.length) return;
+        const logs = [data[program], ...((isPlainObject(data._archive) && data._archive[program]) || []).map(c => c && c.data)].filter(isPlainObject);
+        clear.forEach(r => logs.forEach(log => Object.keys(log).forEach(exId => {
+            const ex = prog.exercises.find(e => e.id === exId.split('~')[0]);
+            if (!ex || ex.day !== r.day || !isPlainObject(log[exId])) return;
+            Object.keys(log[exId]).forEach(week => {
+                const entry = log[exId][week];
+                if (!isPlainObject(entry)) return;
+                [entry, ...(entry.earlier || [])].filter(e => e && e.date === r.date).forEach(e => removeSessionFromLog(log, exId, week, e, ex));
+            });
+        })));
+    });
+    return data;
+}
 
 function mergeWorkoutData(local, remote) {
     const merged = mergeValues(local, remote, []);
@@ -56,6 +93,7 @@ function mergeWorkoutData(local, remote) {
         if ((side._cycleStart || {})[prog]) merged._cycleStart[prog] = side._cycleStart[prog];
         merged._cycleReset = { ...(merged._cycleReset || {}), [prog]: side._cycleReset[prog] };
     });
+    dropDeletedWorkouts(merged);
     // The same finished cycle archived on both devices is kept once
     if (isPlainObject(merged._archive)) Object.keys(merged._archive).forEach(prog => {
         const list = merged._archive[prog];
@@ -84,17 +122,26 @@ function mergeValues(local, remote, path) {
     if (isPlainObject(local) && isPlainObject(remote)) {
         // One week's entry of a lift ({ kg, sets, date }) is one thing: never mix the sets of two devices
         if ('sets' in local || 'kg' in local || 'sets' in remote || 'kg' in remote) {
-            const newer = remote.date && local.date && remote.date > local.date ? remote : local;
+            // The later session leads; the same day on both sides: the copy fixed in History more recently (`editedAt`)
+            const stamp = e => (e && e.editedAt) || 0;
+            const newer = remote.date && local.date && (remote.date > local.date || (remote.date === local.date && stamp(remote) > stamp(local))) ? remote : local;
             const older = newer === local ? remote : local;
             // Two sessions of the same week logged on two devices: keep both (the older one goes into `earlier`)
             const known = new Set(entrySessions(newer).map(e => e && e.date));
             const missing = entrySessions(older).filter(e => e && typeof e === 'object' && e.date && !known.has(e.date) && entrySets(e));
-            if (!missing.length) return newer;
-            const earlier = [...(newer.earlier || []), ...missing.map(({ earlier: _, ...e }) => e)]
+            const otherByDate = new Map(entrySessions(older).filter(e => e && e.date).map(e => [e.date, e]));
+            const fresher = (newer.earlier || []).map(e => {
+                const o = e && otherByDate.get(e.date);
+                if (!o || stamp(o) <= stamp(e)) return e;
+                const { earlier: _, ...copy } = o;
+                return copy;
+            });
+            if (!missing.length && fresher.every((e, i) => e === newer.earlier[i])) return newer;
+            const earlier = [...fresher, ...missing.map(({ earlier: _, ...e }) => e)]
                 .sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-6);
             // The week's best covers the other device's session too
             const kgs = [newer, ...earlier].map(e => parseFloat(entryKg(e))).filter(n => !isNaN(n));
-            return { ...newer, earlier, ...(kgs.length ? { kg: String(Math.max(...kgs)) } : {}) };
+            return { ...newer, ...(earlier.length ? { earlier } : {}), ...(kgs.length ? { kg: String(Math.max(...kgs)) } : {}) };
         }
         const out = { ...remote };
         Object.keys(local).forEach(key => { out[key] = mergeValues(local[key], remote[key], path.concat(key)); });

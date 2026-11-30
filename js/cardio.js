@@ -297,7 +297,7 @@ function finishCardioSession(completed) {
     const leaguesBefore = journey().total;
     ensureCycleStart(run.week);
     const sessions = programSessions();
-    sessions.push({ date, day: run.day, week: run.week, type: 'workout', cardio: true, minutes, sets: 0, startHour: new Date(run.startedAt).getHours() });
+    sessions.push({ id: String(run.startedAt), date, day: run.day, week: run.week, type: 'workout', cardio: true, minutes, sets: 0, startHour: new Date(run.startedAt).getHours() });
     // Cardio minutes per zone actually done, so 12 hard minutes in an interval session count as hard and the rest as easy
     const byZone = {};
     let t = 0;

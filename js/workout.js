@@ -599,7 +599,7 @@ function finishWorkout() {
     const minutes = Math.max(1, Math.round((Date.now() - w.startedAt) / 60000));
     const swaps = Object.entries(w.swaps || {}).map(([slot, swap]) => ({ from: slot, to: swap.name }));
     const efforts = Object.values(w.rows).flat().filter(r => r.done && r.rir !== undefined).map(r => Number(r.rir));
-    programSessions().push({ date, day: w.day, week: w.week, type: 'workout', minutes, sets: doneSets, startHour: new Date(w.startedAt).getHours(),
+    programSessions().push({ id: String(w.startedAt), date, day: w.day, week: w.week, type: 'workout', minutes, sets: doneSets, startHour: new Date(w.startedAt).getHours(),
         ...(swaps.length ? { swaps } : {}), ...(efforts.length ? { efforts } : {}),
         ...(w.deload ? { deload: true } : {}), ...(w.readiness ? { readiness: w.readiness.level } : {}) });
     checkDeload();

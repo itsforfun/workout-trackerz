@@ -1435,6 +1435,87 @@
         }
     });
 
+    await check('History: every workout listed; fix a set or delete a workout, and it stays deleted on the other device', () => {
+        const savedData = allData, savedProgram = currentProgram;
+        try {
+            allData = JSON.parse(JSON.stringify(savedData));
+            currentProgram = 'male';
+            const ex = PROGRAMS.male.exercises.find(e => e.id === 'db-bench');
+            const d1 = addDays(todayStr(), -9), d2 = addDays(todayStr(), -2);
+            allData.male = { [ex.id]: { 0: addSessionToEntry(addSessionToEntry(undefined,
+                { kg: '30', sets: [{ kg: 30, reps: 10 }, { kg: 30, reps: 10 }], date: d1 }),
+                { kg: '32', sets: [{ kg: 32, reps: 8 }], date: d2 }) } };
+            const s1 = { date: d1, day: 0, week: 0, type: 'workout', minutes: 50, sets: 2, startHour: 18 };
+            const s2 = { date: d2, day: 0, week: 0, type: 'workout', minutes: 45, sets: 1, startHour: 7 };
+            allData._sessions = { ...(allData._sessions || {}), male: [s1, s2] };
+            showScreen('app');
+            switchTab('progress');
+            equal(document.querySelectorAll('#historyList .hist-row').length, 2, 'workouts not listed');
+            assert(document.querySelector('#historyList .hist-row').textContent.includes('45 min'), 'newest first');
+            // Fix a number in the older workout (an earlier session of that week)
+            openHistory(workoutKey('male', s1));
+            assert(document.getElementById('historyModal').classList.contains('active'), 'the workout did not open');
+            document.getElementById('hs_0_1_reps').value = '12';
+            document.getElementById('hs_0_0_kg').value = '35';
+            saveHistoryWorkout();
+            const entry = allData.male[ex.id][0];
+            equal(entry.earlier[0].sets[1].reps, '12', 'the fixed reps were not saved');
+            equal(entry.kg, '35', 'the week\'s best did not follow the fix');
+            assert(entry.earlier[0].editedAt, 'a fix is stamped so it wins over an older copy elsewhere');
+            // Saving an untouched workout changes nothing
+            const snapshot = JSON.stringify(allData.male);
+            openHistory(workoutKey('male', s2));
+            saveHistoryWorkout();
+            equal(JSON.stringify(allData.male), snapshot, 'saving an untouched workout rewrote numbers');
+            // Every set at 0 reps: that lift's session goes
+            openHistory(workoutKey('male', s2));
+            document.getElementById('hs_0_0_reps').value = '0';
+            saveHistoryWorkout();
+            assert(!allData.male[ex.id][0].earlier && allData.male[ex.id][0].date === d1, 'a lift zeroed out stayed in the log');
+            closeHistory();
+        } finally {
+            allData = savedData;
+            currentProgram = savedProgram;
+        }
+    });
+
+    await check('History: deleting a workout removes it here and from the other device\'s copy', () => {
+        const savedData = allData, savedProgram = currentProgram;
+        try {
+            allData = JSON.parse(JSON.stringify(savedData));
+            currentProgram = 'male';
+            const ex = PROGRAMS.male.exercises.find(e => e.id === 'db-bench');
+            const d1 = addDays(todayStr(), -9), d2 = addDays(todayStr(), -2);
+            const week = () => addSessionToEntry(addSessionToEntry(undefined, { kg: '30', sets: [{ kg: 30, reps: 10 }], date: d1 }), { kg: '32', sets: [{ kg: 32, reps: 8 }], date: d2 });
+            allData.male = { [ex.id]: { 0: week() } };
+            const s1 = { date: d1, day: 0, week: 0, type: 'workout', minutes: 50, sets: 1 };
+            const s2 = { date: d2, day: 0, week: 0, type: 'workout', minutes: 45, sets: 1 };
+            allData._sessions = { ...(allData._sessions || {}), male: [s1, s2] };
+            const remote = JSON.parse(JSON.stringify({ male: allData.male, _sessions: allData._sessions }));
+            removeWorkout('male', s2);
+            equal(allData._sessions.male.length, 1, 'the session was not removed');
+            equal(allData.male[ex.id][0].date, d1, 'the earlier session should lead the week again');
+            assert(!allData.male[ex.id][0].earlier, 'the deleted session is still inside the week');
+            equal(allData.male[ex.id][0].kg, '30', 'the week\'s best still counts the deleted workout');
+            const merged = mergeWorkoutData(allData, remote);
+            equal(merged._sessions.male.length, 1, 'the other device brought the deleted workout back');
+            equal(entrySessions(merged.male[ex.id][0]).length, 1, 'the other device brought its sets back');
+            // A deleted workout from an archived cycle loses its sets there too
+            const d3 = addDays(todayStr(), -120);
+            const s3 = { date: d3, day: 0, week: 3, type: 'workout', minutes: 40, sets: 1, id: '123' };
+            const data = { _sessions: { male: [s3] }, _deletedWorkouts: [workoutKey('male', s3)], male: {},
+                _archive: { male: [{ start: addDays(d3, -21), end: addDays(d3, 60), data: { [ex.id]: { 3: { kg: '28', sets: [{ kg: 28, reps: 9 }], date: d3 } } } }] } };
+            dropDeletedWorkouts(data);
+            equal(data._sessions.male.length, 0, 'the archived workout\'s session stayed');
+            assert(!data._archive.male[0].data[ex.id][3], 'the archived workout\'s sets stayed');
+            // A redo after a delete has its own id, so the deletion never reaches it
+            equal(workoutKey('male', { ...s3, id: '456' }) === workoutKey('male', s3), false, 'two workouts share a deletion key');
+        } finally {
+            allData = savedData;
+            currentProgram = savedProgram;
+        }
+    });
+
     await check('Logging out releases this phone\'s rest alerts; turning them on claims the phone', async () => {
         localStorage.setItem(pushKey(), '1');
         await releasePushOnLogout();

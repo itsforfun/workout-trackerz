@@ -48,7 +48,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 
 **Whole-app review (2026-11-30), still to fix**
 - Speed with years of steps: Today recomputes the journey ~12 times per visit and playerStats on every ticked set; measured fine with 2 years of workouts (30 ms on a Mac), not yet with years of synced steps. Cache journey()/playerStats() per save if it ever feels slow
-- Product gaps (idea coach): workout history with edit/delete; one-tap "Remind you on your training days?" after the first workout; quick workout outside a program; decide on the stick-figure demos; merge quests and Trials; opening quote once a day; guests in Safari lose data after 7 days unused (warn or offer to save)
+- Product gaps (idea coach): one-tap "Remind you on your training days?" after the first workout; quick workout outside a program; decide on the stick-figure demos; merge quests and Trials; opening quote once a day; guests in Safari lose data after 7 days unused (warn or offer to save)
 
 **Learning from use**
 - Anonymous behaviour report for the idea coach: a read-only SQL query that turns `user_data`, `step_counts`, `error_log` and `pro_waitlist` into totals only (first-workout drop-off, programs dropped, when people stop, quest/saga use, unused features); the owner exports it as CSV and the idea coach reads it. Add one line to the privacy page at the same time. Owner said "later" (suggested 2026-11-25)
@@ -155,6 +155,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | 3.2 | First female 3D figure and the Body figure setting (Automatic / Female / Male) |
 | 3.3 | Matched pair of 3D figures (male and female from one base body, same style): smooth borders, grooves, rounded muscle groups; BodyParts3D retired |
 | 3.4 | Missed sessions: rotation in rounds (a skipped session comes next, Catch-up label), projected top-up of one set for muscles a missed or trimmed session left short; balance over time: swaps counted for what they train, a muscle left 10+ days or short 2 of 3 weeks is named on the coach card and in the recap |
+| 4.1 | Workout history on Progress: every workout of the program, newest first; open one to fix a set or delete it; deletions hold across devices |
 | 4.0 | Security (from the review): crew members can only change their weekly numbers, error reports carry only your own id, logout releases the phone's rest alerts and the next account can claim them (`supabase-security-fix.sql`) |
 | 3.9 | Totals never go backwards (batch 3 of the review): XP and level keep past cycles, all steps load (not just two years), at most two pop-ups in a row, journal line only when a page is unread, Trials open with quests, recap XP matches the level, lift quests survive a program switch |
 | 3.8 | Coach weights (batch 2 of the review): more reps at the same weight is progress, not a stall; breaks follow your usual gap (no weekly 10% cut for once-a-week programs); lighter-day cuts never stack; light check-in days don't hold progress back; lighter is always at least one step lighter |

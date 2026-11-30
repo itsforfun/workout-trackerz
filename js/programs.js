@@ -404,6 +404,34 @@ function entrySessions(entry) {
     return [...(Array.isArray(earlier) ? earlier : []), latest];
 }
 
+// The week's `kg` is its best session (an assisted lift: its latest, where less is better)
+function refreshEntryKg(entry, ex) {
+    const sessions = [entry, ...(entry.earlier || [])];
+    const values = sessions.flatMap(e => (entrySets(e) || []).map(set => ex && isRepsBased(ex) ? parseFloat(set.reps) : parseFloat(set.kg))).filter(n => !isNaN(n));
+    if (!values.length) return;
+    if (ex && ex.assist) entry.kg = String(Math.min(...(entrySets(entry) || []).map(set => parseFloat(set.kg) || 0)));
+    else entry.kg = String(Math.max(...values));
+}
+
+// Takes one session (an object inside a week's entry) out of a log: a leading session hands the week to the newest
+// earlier one; the last one removes the week. Used by History and by deletions arriving from another device.
+function removeSessionFromLog(log, exId, week, session, ex) {
+    const entry = log[exId] && log[exId][week];
+    if (!entry || typeof entry !== 'object') return;
+    if (session === entry) {
+        const earlier = (entry.earlier || []).slice();
+        if (!earlier.length) { delete log[exId][week]; return; }
+        const latest = earlier.pop();
+        const next = { ...latest, ...(earlier.length ? { earlier } : {}) };
+        refreshEntryKg(next, ex);
+        log[exId][week] = next;
+    } else if (Array.isArray(entry.earlier)) {
+        entry.earlier = entry.earlier.filter(e => e !== session);
+        if (!entry.earlier.length) delete entry.earlier;
+        refreshEntryKg(entry, ex);
+    }
+}
+
 // The week's entry after logging one more session: a different day moves the old session into `earlier`
 // (at most 6 kept); the same day replaces it. `kg` stays the week's best, `deload` describes the latest session.
 function addSessionToEntry(existing, session) {
