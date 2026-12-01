@@ -4,7 +4,7 @@
 
 // Shown at the bottom of Settings so you can tell which version a phone is running.
 // Bump it with every deploy.
-const APP_VERSION = '4.2 · 30 Nov';
+const APP_VERSION = '4.3 · 30 Nov';
 
 const SUPABASE_URL = 'https://hcwbcxhblfjpdlkwykez.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_mEe_5g2UITyp5O-F9YRhRg_wTQWuOtf';
@@ -357,8 +357,49 @@ function programTagHtml(p) {
     return `<span class="lvl" aria-hidden="true">${bars}</span><span>${PROGRAM_LEVELS[p.level]}</span> · <span>${p.perWeek}</span>`;
 }
 
-function fillProgramCard(card, p) {
+// One line emblem per program, drawn for the app (32×32, gold line)
+const PROGRAM_EMBLEMS = {
+    male: '<path d="M16 27c-5 0-8-3.4-8-7.6 0-5.4 5.4-7 6-13.4 4.6 2.6 5.6 6 5 8.6 1.4-.4 2-1.4 2.2-2.6 2 2.2 2.8 4.8 2.8 7.4C24 23.6 21 27 16 27z"/><path d="M16 27c-2 0-3.4-1.6-3.4-3.6 0-2.4 2.4-3.2 3-5.6 2.4 1.6 3.8 3.4 3.8 5.6 0 2-1.4 3.6-3.4 3.6z"/>',
+    female: '<path d="M6 26C8 14 14 7 26 5c-.6 8-4.6 15.4-13 16.4"/><path d="M6 26c4-7 8.4-11 14-15"/><path d="M11.6 18.4l5.6.4M14.6 14.8l5.6.2"/>',
+    maleTotalBody: '<path d="M5 10h20c.6 4-2.4 6.6-7 7v4.6l4 4.4H9l4-4.4V17c-4.4-.4-7.4-3-8-7zM25 10h3.5"/>',
+    femaleTotalBody: '<path d="M10 25v-4a6 6 0 0 1 12 0v4"/><path d="M9 25h14M16 15v10"/><path d="M10 20C5 19 3 13 3.6 6.600c2 3 5 5 8.4 9M10 20c-2.4-1.6-3.6-4-4-7"/><path d="M22 20c5-1 7-7 6.4-13.4-2 3-5 5-8.4 9M22 20c2.4-1.6 3.6-4 4-7"/>',
+    skadi: '<path d="M4 26L13 9l5 8.6L21 13l7 13z"/><path d="M10 14.6l3 2.4 2.6-2.6"/>',
+    hearth: '<path d="M5 15L16 6l11 9"/><path d="M8 13v13h16V13"/><path d="M16 23.6c-2 0-3.2-1.2-3.2-2.8 0-2.2 2.4-2.8 2.6-5.4 2.2 1.4 3.8 3.2 3.8 5.4 0 1.6-1.2 2.8-3.2 2.8z"/>',
+    hearthfire: '<path d="M6 27h20M8 24l16-3M8 21l16 3"/><path d="M16 19c-3 0-5-2-5-4.6 0-3.6 3.6-4.8 4-9.4 3.6 2.4 6 5.4 6 9.4 0 2.6-2 4.6-5 4.6z"/>',
+    fullBody3: '<circle cx="16" cy="16" r="11"/><path d="M20.6 11.400l-2.6 6.6-6.6 2.6 2.6-6.600z"/><path d="M16 5v2M16 25v2M5 16h2M25 16h2"/>',
+    horizon: '<path d="M4 20h24M8 24h16M12 28h8"/><path d="M9 20a7 7 0 0 1 14 0"/><path d="M16 6v3M7 10l2 2M25 10l-2 2"/>',
+    tempest: '<path d="M9 18a5 5 0 0 1 .6-10A7 7 0 0 1 23 9.6 4.4 4.4 0 0 1 23 18"/><path d="M17 14l-4 6h5l-3 7"/>',
+    firstStride: '<path d="M10.5 12c2.6 0 3.7 2.2 3.5 4.8-.1 1.6-.9 2.6-1 4H8.200c-.1-1.4-1.1-2.6-1.2-4.400C6.8 14 8 12 10.5 12z"/><path d="M8.3 23.500h4.600c0 2-.8 3.3-2.3 3.300s-2.3-1.3-2.3-3.300z"/><path d="M21.5 4.500c-2.6 0-3.7 2.2-3.5 4.8.1 1.6.9 2.6 1 4h4.800c.1-1.4 1.1-2.6 1.2-4.4.2-2.4-1-4.4-3.5-4.400z"/><path d="M19.1 16h4.600c0 2-.8 3.3-2.3 3.300s-2.3-1.3-2.3-3.300z"/>',
+};
+
+// Which program a menu card is for (custom cards are one button that opens the program)
+function cardProgramId(card) {
+    return card.dataset.program || ((card.getAttribute('onclick') || '').match(/'([^']+)'/) || [])[1];
+}
+
+// Built-in cards rest folded (emblem, name, promise, level); the header opens one, "Select program" chooses it
+function setProgramCard(card, on) {
+    card.classList.toggle('open', on);
+    card.querySelector('.program-head').setAttribute('aria-expanded', String(on));
+}
+
+function toggleProgramCard(head) {
+    haptic();
+    const card = head.closest('.program-card');
+    const on = !card.classList.contains('open');
+    const top = head.getBoundingClientRect().top;
+    document.querySelectorAll('.program-card.open').forEach(c => setProgramCard(c, false));
+    setProgramCard(card, on);
+    window.scrollBy(0, head.getBoundingClientRect().top - top);   // the tapped card stays under the finger
+}
+
+function fillProgramCard(card, p, id) {
     if (!p.level) return;
+    const head = card.querySelector('.program-head');
+    if (PROGRAM_EMBLEMS[id] && !head.querySelector('.program-emblem')) {
+        head.insertAdjacentHTML('afterbegin', `<svg class="program-emblem" viewBox="0 0 32 32" aria-hidden="true">${PROGRAM_EMBLEMS[id]}</svg>`);
+    }
+    setProgramCard(card, false);   // the menu opens calm
     const tag = card.querySelector('.program-tag');
     if (tag) tag.innerHTML = programTagHtml(p);
     const kit = card.querySelector('.program-specs > div:nth-child(3)');
@@ -369,8 +410,7 @@ function fillProgramCard(card, p) {
 // (one tap away, never hidden: every program converts its standards to whoever trains). Without a sex
 // in the profile, every program is listed.
 function orderProgramCards() {
-    const programIdOf = card => (card.getAttribute('onclick').match(/'([^']+)'/) || [])[1];
-    const programOf = card => PROGRAMS[programIdOf(card)];
+    const programOf = card => PROGRAMS[cardProgramId(card)];
     const cards = [...document.querySelectorAll('#forYouGrid .program-card, #moreProgramGrid .program-card, #cardioProgramGrid .program-card')].filter(programOf);
     const gender = userGender();
     const forYou = document.getElementById('forYouGrid');
@@ -380,11 +420,11 @@ function orderProgramCards() {
     const rank = p => !gender ? 0 : p.gender === gender ? 0 : !p.gender ? 1 : 2;
     const cardio = document.getElementById('cardioProgramGrid');
     const counts = { lifting: 0, cardio: 0 };
-    cards.map(card => ({ card, i: order.indexOf(programIdOf(card)), rank: rank(programOf(card)), mine: rank(programOf(card)) < 2 }))
+    cards.map(card => ({ card, i: order.indexOf(cardProgramId(card)), rank: rank(programOf(card)), mine: rank(programOf(card)) < 2 }))
         .sort((a, b) => (a.rank - b.rank) || a.i - b.i)
         .forEach(({ card, mine }) => {
             const p = programOf(card);
-            fillProgramCard(card, p);
+            fillProgramCard(card, p, cardProgramId(card));
             // Cardio programs have their own tab; lifting ones split into For you / More programs
             const kind = p.type === 'cardio' ? 'cardio' : 'lifting';
             (kind === 'cardio' ? cardio : mine ? forYou : more).appendChild(card);
@@ -419,7 +459,7 @@ function renderProgramPick() {
     }
     const days = userProfile && userProfile.daysPerWeek;
     const pick = days && recommendedProgram(days);
-    const card = pick && document.querySelector(`#programSelector .program-card[onclick="selectProgram('${pick}')"]`);
+    const card = pick && document.querySelector(`#programSelector .program-card[data-program="${pick}"]`);
     const promise = card && card.querySelector('.program-promise') ? card.querySelector('.program-promise').textContent : '';
     el.innerHTML = `
         <div class="program-pick">

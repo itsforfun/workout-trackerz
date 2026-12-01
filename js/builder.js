@@ -409,7 +409,9 @@ function renderPickerList() {
         `<button class="lib-chip${pickerEquipment === code ? ' on' : ''}" onclick="setPickerEquipment('${code}')">${escapeHtml(label)}</button>`).join('');
     document.getElementById('pickerCount').textContent = `${found.length} of ${all.length} exercises`;
     const chosen = document.querySelector('#pickerMuscles .on');
-    if (chosen) chosen.scrollIntoView({ inline: 'center', block: 'nearest' });
+    // Centred by hand, and again once the sheet is laid out: scrollIntoView ran while it was still hidden and cut the chip off
+    const centreChip = () => { const row = document.getElementById('pickerMuscles'); row.scrollLeft = chosen.offsetLeft - row.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2; };
+    if (chosen) { centreChip(); requestAnimationFrame(centreChip); }
     pickerResults = [];
     const row = e => {
         const i = pickerResults.push(e) - 1;

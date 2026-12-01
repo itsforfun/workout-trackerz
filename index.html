@@ -24,7 +24,7 @@
 
 <!-- The Odyr mark, reused across screens with <svg><use href="#odyrMark"/></svg> -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs><linearGradient id="odyrGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2d891"/><stop offset="1" stop-color="#b38636"/></linearGradient></defs>
+    <defs><linearGradient id="odyrGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2d891"/><stop offset="1" stop-color="#b38636"/></linearGradient><linearGradient id="gdBronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2b277"/><stop offset="0.45" stop-color="#a5683a"/><stop offset="1" stop-color="#573420"/></linearGradient></defs>
     <symbol id="odyrMark" viewBox="0 0 100 100">
         <path d="M68.6 21.6 A34 34 0 1 0 78.6 32.8" fill="none" stroke="url(#odyrGold)" stroke-width="6.5" stroke-linecap="round"/>
         <circle cx="75.5" cy="25.8" r="4.6" fill="#f2d891"/>
@@ -237,94 +237,72 @@
         <div id="liftingPrograms">
             <div class="kicker selector-kicker" id="forYouKicker">For you</div>
             <div class="program-grid" id="forYouGrid">
-                <button class="program-card" onclick="selectProgram('male')">
-                    <div class="program-top"><span class="program-index">01</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span>Advanced</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">Forge</div>
-                    <div class="program-promise">Every muscle trained hard, three days a week.</div>
+                <div class="program-card" data-program="male">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">01</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span>Advanced</span> · <span>3 days a week</span></span></span><span class="program-title">Forge</span><span class="program-promise">Every muscle trained hard, three days a week.</span></button>
                     <div class="program-desc">Where iron takes its shape. One hard session each for push, pull and legs, with supersets that get you out within the hour, and pull-ups, presses and a heavy squat day to anchor it all.</div>
                     <div class="program-specs"><div><span>Split</span>Push · Pull · Legs</div><div><span>Session</span>60–65 min</div><div><span>Equipment</span>Full gym</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card" onclick="selectProgram('female')">
-                    <div class="program-top"><span class="program-index">02</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span>Advanced</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">Freyja</div>
-                    <div class="program-promise">Glutes, shoulders and back, trained for the hourglass shape.</div>
+                    <button class="program-cta" onclick="selectProgram('male')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card" data-program="female">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">02</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span>Advanced</span> · <span>3 days a week</span></span></span><span class="program-title">Freyja</span><span class="program-promise">Glutes, shoulders and back, trained for the hourglass shape.</span></button>
                     <div class="program-desc">Named for the goddess who claimed half the fallen for her own hall. Three rolling sessions: glutes and quads, a back and shoulder day for width, and a glute medius day for shape and stability.</div>
                     <div class="program-specs"><div><span>Split</span>A · B · C rolling</div><div><span>Session</span>60–70 min</div><div><span>Equipment</span>Full gym</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card" onclick="selectProgram('maleTotalBody')">
-                    <div class="program-top"><span class="program-index">03</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>1–2 days a week</span></span></div>
-                    <div class="program-title">Anvil</div>
-                    <div class="program-promise">The whole body, trained heavy, in one or two sessions a week.</div>
+                    <button class="program-cta" onclick="selectProgram('female')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card" data-program="maleTotalBody">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">03</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>1–2 days a week</span></span></span><span class="program-title">Anvil</span><span class="program-promise">The whole body, trained heavy, in one or two sessions a week.</span></button>
                     <div class="program-desc">The forge shapes; the anvil takes the weight. Squat, bench, row, deadlift, overhead press and pull-ups: six classics in one heavy session, for weeks that leave no room for more.</div>
                     <div class="program-specs"><div><span>Split</span>Full body</div><div><span>Session</span>50–55 min</div><div><span>Equipment</span>Basic gym</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card" onclick="selectProgram('femaleTotalBody')">
-                    <div class="program-top"><span class="program-index">04</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>1–2 days a week</span></span></div>
-                    <div class="program-title">Valkyrie</div>
-                    <div class="program-promise">Glutes, strength and shape in one or two sessions a week.</div>
+                    <button class="program-cta" onclick="selectProgram('maleTotalBody')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card" data-program="femaleTotalBody">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">04</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>1–2 days a week</span></span></span><span class="program-title">Valkyrie</span><span class="program-promise">Glutes, strength and shape in one or two sessions a week.</span></button>
                     <div class="program-desc">The Valkyries chose who was worthy. This is the short list: hip thrust, Romanian deadlift and goblet squat below, pulldown, press and row above, all in one session that fits a basic gym.</div>
                     <div class="program-specs"><div><span>Split</span>Full body</div><div><span>Session</span>50–55 min</div><div><span>Equipment</span>Basic gym</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card" onclick="selectProgram('skadi')">
-                    <div class="program-top"><span class="program-index">06</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>4 days a week</span></span></div>
-                    <div class="program-title">Skadi</div>
-                    <div class="program-promise">Glutes first, four days a week, with knee control built in.</div>
+                    <button class="program-cta" onclick="selectProgram('femaleTotalBody')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card" data-program="skadi">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">06</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>4 days a week</span></span></span><span class="program-title">Skadi</span><span class="program-promise">Glutes first, four days a week, with knee control built in.</span></button>
                     <div class="program-desc">Named for the mountain goddess who chose her husband by his feet alone. Hip thrusts lead twice a week, every leg day trains glute medius and single-leg control, and a back and shoulder day builds width up top.</div>
                     <div class="program-specs"><div><span>Split</span>Glutes · Back · Glutes · Arms</div><div><span>Session</span>40–50 min</div><div><span>Equipment</span>Full gym</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card" onclick="selectProgram('hearth')">
-                    <div class="program-top"><span class="program-index">00</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">Hearth</div>
-                    <div class="program-promise">Shoulders, chest, back and arms at home, with legs never skipped.</div>
+                    <button class="program-cta" onclick="selectProgram('skadi')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card" data-program="hearth">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">00</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></span><span class="program-title">Hearth</span><span class="program-promise">Shoulders, chest, back and arms at home, with legs never skipped.</span></button>
                     <div class="program-desc">The hearth is where Odyr’s road begins: home. Push-ups, rows, pull-ups and presses for a wide upper body, single-leg work for strong legs, and an alignment warm-up for feet, knees, hips and neck in every 45-minute session.</div>
                     <div class="program-specs"><div><span>Split</span>A · B alternating</div><div><span>Session</span>45 min</div><div><span>Equipment</span>Bands + backpack</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card" onclick="selectProgram('hearthfire')">
-                    <div class="program-top"><span class="program-index">00</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">Hearthfire</div>
-                    <div class="program-promise">Glutes three times a week at home, with shoulders and back for the frame.</div>
+                    <button class="program-cta" onclick="selectProgram('hearth')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card" data-program="hearthfire">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">00</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></span><span class="program-title">Hearthfire</span><span class="program-promise">Glutes three times a week at home, with shoulders and back for the frame.</span></button>
                     <div class="program-desc">While Odyr walked, the fire at home never went out. Hip thrusts, split squats and Romanian deadlifts lead, upper-glute work keeps the knees aligned, and bands build shoulders and back, with an alignment warm-up every session.</div>
                     <div class="program-specs"><div><span>Split</span>A · B alternating</div><div><span>Session</span>45 min</div><div><span>Equipment</span>Bands + backpack</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card" onclick="selectProgram('fullBody3')">
-                    <div class="program-top"><span class="program-index">05</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">Wayfarer</div>
-                    <div class="program-promise">Get your strength back, gently on your joints.</div>
+                    <button class="program-cta" onclick="selectProgram('hearthfire')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card" data-program="fullBody3">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">05</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>3 days a week</span></span></span><span class="program-title">Wayfarer</span><span class="program-promise">Get your strength back, gently on your joints.</span></button>
                     <div class="program-desc">For the one coming back. Joint-friendly squats, hinges and carries three days a week, easy cardio and long walks in between, and a coach that starts lighter after time away, so every return is a good one.</div>
                     <div class="program-specs"><div><span>Split</span>A · B · C + cardio</div><div><span>Session</span>~50 min</div><div><span>Equipment</span>Gym</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card cardio-program" onclick="selectProgram('horizon')">
-                    <div class="program-top"><span class="program-index">06</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">Horizon</div>
-                    <div class="program-promise">Easy, steady sessions that build an engine for everything else.</div>
+                    <button class="program-cta" onclick="selectProgram('fullBody3')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card cardio-program" data-program="horizon">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">06</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></span><span class="program-title">Horizon</span><span class="program-promise">Easy, steady sessions that build an engine for everything else.</span></button>
                     <div class="program-desc">Named for the line that moves as you walk toward it. Three Zone 2 sessions that lengthen week by week, one long, and short strides to keep your legs quick: the quiet base every other kind of fitness stands on.</div>
                     <div class="program-specs"><div><span>Split</span>Easy · Steady · Long</div><div><span>Session</span>35–100 min</div><div><span>Equipment</span>Outdoors or machine</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card cardio-program" onclick="selectProgram('tempest')">
-                    <div class="program-top"><span class="program-index">07</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">Tempest</div>
-                    <div class="program-promise">Intervals, tempo and an easy day, a little harder every week.</div>
+                    <button class="program-cta" onclick="selectProgram('horizon')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card cardio-program" data-program="tempest">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">07</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span>Intermediate</span> · <span>3 days a week</span></span></span><span class="program-title">Tempest</span><span class="program-promise">Intervals, tempo and an easy day, a little harder every week.</span></button>
                     <div class="program-desc">Like the storm it is named for, it comes in waves. Norwegian 4 × 4 intervals, a tempo session right at the edge of comfortable, and an easy day to let it all settle, a little harder every week.</div>
                     <div class="program-specs"><div><span>Split</span>Intervals · Tempo · Easy</div><div><span>Session</span>30–60 min</div><div><span>Equipment</span>Outdoors or machine</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
-                <button class="program-card cardio-program" onclick="selectProgram('firstStride')">
-                    <div class="program-top"><span class="program-index">08</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></div>
-                    <div class="program-title">First Stride</div>
-                    <div class="program-promise">From walking to 30 minutes of running in 12 weeks.</div>
+                    <button class="program-cta" onclick="selectProgram('tempest')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
+                <div class="program-card cardio-program" data-program="firstStride">
+                    <button class="program-head" aria-expanded="false" onclick="toggleProgramCard(this)"><span class="program-top"><span class="program-index">08</span><span class="program-tag"><span class="lvl" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span>Beginner</span> · <span>3 days a week</span></span></span><span class="program-title">First Stride</span><span class="program-promise">From walking to 30 minutes of running in 12 weeks.</span></button>
                     <div class="program-desc">Everyone starts somewhere. One-minute runs between walks in week one, thirty minutes without stopping by week twelve, every session laid out minute by minute so all you have to do is show up.</div>
                     <div class="program-specs"><div><span>Split</span>Run · Walk</div><div><span>Session</span>25–40 min</div><div><span>Equipment</span>Running shoes</div></div>
-                    <div class="program-cta">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-                </button>
+                    <button class="program-cta" onclick="selectProgram('firstStride')">Select program <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+                </div>
             </div>
             <!-- Programs written for the other sex: one tap away, never hidden (orderProgramCards) -->
             <details class="more-programs" id="morePrograms">
@@ -471,7 +449,7 @@
                 <h1>PROGRESS</h1>
             </div>
             <div class="empty-state" id="progressWelcome">
-                <div class="empty-icon"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M5 16l5-5 4 3 6-7"/></svg></div>
+                <svg class="empty-mark" aria-hidden="true"><use href="#odyrMark"/></svg>
                 <h3>Your progress starts here</h3>
                 <p>Finish a workout and your lifts, records and tiers show up on this page.</p>
                 <button class="btn btn-primary" onclick="switchTab('today')">Go to today's workout</button>
@@ -726,6 +704,7 @@
                     </button>
                 </div>
                 <p class="app-version" id="appVersion"></p>
+                <p class="settings-credit">3D figure: MakeHuman (CC0)</p>
                 <button class="pro-link diag-link" onclick="openDiagnostics()">Check this phone</button>
             </div>
         </div>
@@ -740,14 +719,18 @@
             <div id="workoutTitle"></div>
             <div class="workout-sub" id="workoutSub"></div>
         </div>
-        <button class="btn btn-primary" onclick="finishWorkout()">Finish</button>
+        <button class="btn" id="woFinish" onclick="finishWorkout()">Finish</button>
         <div class="workout-progress"><span id="workoutProgress"></span></div>
     </div>
     <div class="workout-body" id="workoutBody"></div>
     <div class="rest-bar" id="restBar">
-        <div class="rest-fill" id="restFill"></div>
         <div class="rest-tale" id="restTale" hidden><span>By the fire</span><p id="restTaleText"></p></div>
         <div class="rest-content">
+            <svg class="rest-ring" id="restRing" viewBox="0 0 100 100" aria-hidden="true">
+                <path class="rr-track" d="M68.6 21.6 A34 34 0 1 0 78.6 32.8"/>
+                <path class="rr-fill" d="M68.6 21.6 A34 34 0 1 0 78.6 32.8" pathLength="100"/>
+                <g class="rr-dot"><circle cx="68.6" cy="21.6" r="6"/></g>
+            </svg>
             <div class="rest-info"><span class="rest-label">REST</span><span class="rest-next" id="restNext"></span></div>
             <span class="rest-time" id="restTime">0:00</span>
             <div class="rest-actions">

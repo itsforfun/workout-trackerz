@@ -109,6 +109,25 @@ function rememberLeagues(total) {
 }
 
 // Today: the saga card under the rings. On each visit the traveller glides from where you last saw it.
+// The horizon behind the saga card: a ridge of its own for each landmark, under the light of the hour
+function skyOfHour(hour = new Date().getHours()) {
+    return hour < 5 || hour >= 21 ? 'night' : hour < 9 ? 'dawn' : hour < 17 ? 'day' : 'dusk';
+}
+
+function horizonSvg(stop, saga = 1, sky = skyOfHour()) {
+    const seed = saga * 7 + stop * 13;
+    const ridge = (base, height, phase) => {
+        const pts = Array.from({ length: 41 }, (_, i) => {
+            const x = i / 40;
+            const y = Math.sin(x * 6.1 + phase) * 0.5 + Math.sin(x * 14.7 + phase * 2.3) * 0.3 + Math.sin(x * 29.3 + phase * 3.7) * 0.2;
+            return `${(x * 340).toFixed(1)},${(base - Math.abs(y) * height).toFixed(1)}`;
+        });
+        return `M0,120 L${pts.join(' L')} L340,120 Z`;
+    };
+    return `<svg class="horizon" data-sky="${sky}" viewBox="0 0 340 120" preserveAspectRatio="none" aria-hidden="true">
+        <path class="hz-far" d="${ridge(74, 46, seed)}"/><path class="hz-near" d="${ridge(96, 34, seed * 1.7 + 2)}"/></svg>`;
+}
+
 function renderSagaCard() {
     const el = document.getElementById('sagaCard');
     if (!el) return;
@@ -123,6 +142,7 @@ function renderSagaCard() {
     const next = places[j.next];
     el.innerHTML = `
         <button class="saga-card" onclick="openOdyssey()">
+            ${horizonSvg(j.stop, j.saga)}
             <div class="saga-top">
                 <span class="saga-kicker">${escapeHtml(sagaName(j.saga))} · <span>${escapeHtml(places[j.stop][0])}</span></span>
                 ${gained ? `<span class="saga-gain">+${gained.toLocaleString(LOCALE)} ${gained === 1 ? 'league' : 'leagues'} since your last visit</span>` : ''}

@@ -201,8 +201,28 @@ function bodyLegendHtml(mode) {
         + '<span class="bl-unit">sets</span>';
 }
 
+let bodyMuscle = null;     // a muscle row tapped: the figure turns to it and only it stays lit
+let bodyRowsAll = false;   // "+N more" tapped
+let bodyView = '';         // what the picked muscle belongs to: another program, day or view clears it
+
+function setBodyMuscle(group) {
+    haptic();
+    bodyMuscle = bodyMuscle === group ? null : group;
+    bodyFocus = 0;
+    renderTodayBody();
+    const row = document.querySelector(`#todayMuscles [data-muscle="${group}"]`);
+    if (row) row.focus({ preventScroll: true });   // the rows were redrawn: keep the place for VoiceOver
+}
+
+function showAllBodyRows() {
+    haptic();
+    bodyRowsAll = !bodyRowsAll;
+    renderTodayBody();
+}
+
 function setBodyFocus(step) {
     haptic();
+    bodyMuscle = null;
     bodyFocus = bodyFocus === step ? 0 : step;
     renderTodayBody();
 }
@@ -239,14 +259,22 @@ function renderTodayBody(session = bodySession, restDay = bodyRestDay) {
                 </div>
                 <div class="bh-legend"></div>
                 <div class="bh-sets"></div>
-                <p class="mw-credit"></p>
             </div>`;
     }
-    const weights = bodyWeights(sets, mode, bodyFocus);
+    const view = [currentUser && currentUser.id, currentProgram, todayDay, mode, restDay].join('|');
+    if (view !== bodyView) {
+        bodyView = view;
+        bodyMuscle = null;
+        bodyRowsAll = false;
+    }
     const rows = MUSCLE_GROUPS.filter(g => (mode === 'session' ? session.main.includes(g.id) : sets[g.id] > 0))
         .map(g => [g, Math.round((sets[g.id] || 0) * 2) / 2])
         .sort((a, b) => b[1] - a[1]);
-    const shown = rows.slice(0, 4);
+    if (bodyMuscle && !rows.some(([g, n]) => g.id === bodyMuscle && n)) bodyMuscle = null;   // always a row to tap it off
+    if (bodyMuscle && rows.findIndex(([g]) => g.id === bodyMuscle) >= 4) bodyRowsAll = true;
+    const all = bodyWeights(sets, mode, bodyFocus);
+    const weights = bodyMuscle ? { [bodyMuscle]: all[bodyMuscle] } : all;
+    const shown = bodyRowsAll ? rows : rows.slice(0, 4);
     const missing = mode === 'week' && hasWeek ? MAJOR_GROUPS.filter(g => !week[g]) : [];
     el.querySelector('.b3-flat').innerHTML = bodyMapSvg({ weights, tap: 'openExerciseLibrary', compact: true });
     el.querySelector('.bh-read').innerHTML = `
@@ -254,13 +282,11 @@ function renderTodayBody(session = bodySession, restDay = bodyRestDay) {
             <button class="${mode === 'session' ? 'on' : ''}" onclick="setBodyMode('session')">Session</button>
             <button class="${mode === 'week' ? 'on' : ''}" onclick="setBodyMode('week')">This week</button>
         </div>` : '<span class="bs-kicker">This week</span>'}
-        <span class="bs-foot">Sets per muscle</span>
-        ${shown.map(([g, n]) => `<span class="bs-row"><span class="bs-name">${escapeHtml(g.name)}</span><i></i><strong>${n ? formatNum(n) : '·'}</strong></span>`).join('')}
-        ${rows.length > shown.length ? `<span class="bs-more">+${rows.length - shown.length} more</span>` : ''}
+        ${shown.map(([g, n]) => `<button class="bs-row${bodyMuscle === g.id ? ' on' : ''}" data-muscle="${g.id}" ${n ? `onclick="setBodyMuscle('${g.id}')" aria-pressed="${bodyMuscle === g.id}"` : 'disabled'}><span class="bs-name">${escapeHtml(g.name)}</span><i></i><strong>${n ? formatNum(n) : '·'}</strong></button>`).join('')}
+        ${rows.length > 4 ? `<button class="bs-more" onclick="showAllBodyRows()" aria-expanded="${bodyRowsAll}">${bodyRowsAll ? 'Fewer' : `+${rows.length - shown.length} more`}</button>` : ''}
         ${!rows.length ? '<span class="bh-empty">Nothing trained yet this week</span>' : ''}
         ${missing.length ? `<p class="bh-missing"><span>Not trained this week:</span> ${muscleList(missing)}</p>` : ''}
         <button class="mw-link" onclick="openExerciseLibrary()">Exercise library ›</button>`;
-    el.querySelector('.mw-credit').textContent = '3D figure: MakeHuman (CC0)';
     const legend = el.querySelector('.bh-legend');
     legend.innerHTML = bodyLegendHtml(mode);
     legend.classList.toggle('focused', !!bodyFocus);
@@ -268,6 +294,7 @@ function renderTodayBody(session = bodySession, restDay = bodyRestDay) {
     const box = el.querySelector('.body3d');
     if (typeof mountBody3d !== 'function' || (navigator.connection && navigator.connection.saveData)) return;
     // The first load waits a moment, so the page and the Start button are there first
+    if (typeof aimBody3d === 'function') aimBody3d(bodyMuscle);
     if (window.THREE) mountBody3d(box, weights);
     else {
         clearTimeout(bodyMountTimer);
@@ -285,6 +312,8 @@ function setBodyMode(mode) {
     haptic();
     bodyMode = mode;
     bodyFocus = 0;
+    bodyMuscle = null;
+    bodyRowsAll = false;
     renderTodayBody();
 }
 

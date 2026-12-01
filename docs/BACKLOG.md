@@ -12,6 +12,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Item | What's left |
 |---|---|
 | Body colours in four steps (v3.1) | See it on the iPhone in daylight and with Settings → Accessibility → Colour Filters → Greyscale; ask a tester which muscle needs more work this week |
+| Bronze figures (v4.3) | On the iPhone: smoothness, colours in daylight and greyscale; a woman tester on her figure |
 | One-tap reminders (v4.2) | Accept it on an iPhone (Home Screen app) and see the 8:00 reminder arrive on a training day |
 | Bigger library (v3.6) | Time a tester finding "incline dumbbell press" (aim under 10 s); see whether swaps from "Same movement" and "Browse all" get used; Turkish get-up, kettlebell clean/snatch, tibialis raise, neck work and mountain climbers left out until they have their own demos |
 | Warm-ups (v3.5) | Ask the tester who reported the mismatch to look again; see the workout-mode warm-up on the iPhone |
@@ -42,6 +43,12 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | Exercise guide (v1.39) | The owner finds the stick-figure demos inaccurate; still deciding on licensed demos (exercise.com, ExRx.net, MuscleWiki, WorkoutLabs). Body map and muscle library done in v1.47 |
 
 ## Next — not started
+
+**Visual experience (owner's wish 2026-11-30; plan by the idea coach)**
+- Release 1 "Clarity" (started in v4.3: brighter text, gold Start, calmer Today hero, gold on the next set's tick with Finish quiet until done, upcoming workout cards less dim, tidier badge row on Progress, one label and one number style, empty states in the app's voice): done, waiting for the owner's look on an iPhone
+- Release 2 "Alive": built in v4.3 (rest timer as the open ring, ember light per ticked set, horizon behind the saga card, compact program menu with line emblems, Progress rhythm, three depths), waiting for the owner's look on an iPhone
+- Paid body: NexStudio pair ($129.35 Commercial until 2026-12-02) as pre-rendered frames; the owner chose free only for now
+- Lats as their own wing; lighting single heads (rear delts) needs exercise data per head
 
 **Library**
 - "Recent" row at the top of Add exercise (last 5 picked) and remembering the last equipment chip for the session (idea coach, 2026-11-29)
@@ -156,6 +163,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | 3.2 | First female 3D figure and the Body figure setting (Automatic / Female / Male) |
 | 3.3 | Matched pair of 3D figures (male and female from one base body, same style): smooth borders, grooves, rounded muscle groups; BodyParts3D retired |
 | 3.4 | Missed sessions: rotation in rounds (a skipped session comes next, Catch-up label), projected top-up of one set for muscles a missed or trimmed session left short; balance over time: swaps counted for what they train, a muscle left 10+ days or short 2 of 3 weeks is named on the coach card and in the recap |
+| 4.3 | Cast bronze and gold figures with separate muscle heads; tapping a muscle row turns the figure and lights only it; flat map when a phone drops 3D, and it comes back. Clarity: brighter text, gold on the next action, one label and number style, calmer workout headers, empty states |
 | 4.2 | One-tap reminders after the first workout: real training days, nothing else switched on; install steps in iPhone Safari, guests save first |
 | 4.1 | Workout history on Progress: every workout of the program, newest first; open one to fix a set or delete it; deletions hold across devices |
 | 4.0 | Security (from the review): crew members can only change their weekly numbers, error reports carry only your own id, logout releases the phone's rest alerts and the next account can claim them (`supabase-security-fix.sql`) |

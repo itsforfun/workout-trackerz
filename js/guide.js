@@ -291,17 +291,20 @@ Object.assign(GUIDE_TEXT, {
 GUIDE_TEXT.squatBar = GUIDE_TEXT.squat;
 GUIDE_TEXT.legcurlSeated = GUIDE_TEXT.legcurl;
 
-// ── Demos: a line figure moving between two poses (side view facing right, or front view) ──
+// ── Demos: a jointed bronze figure moving between two poses (side view facing right, or front view) ──
 const SIDE_BASE = { h: [100, 40], s: [100, 58], e: [100, 84], w: [100, 108], p: [100, 110], k: [100, 146], a: [100, 182], t: [114, 184] };
 const FRONT_BASE = {
     h: [100, 38], s1: [84, 58], s2: [116, 58], e1: [82, 84], e2: [118, 84], w1: [80, 108], w2: [120, 108],
     p1: [92, 110], p2: [108, 110], k1: [92, 146], k2: [108, 146], a1: [92, 182], a2: [108, 182],
 };
-const SIDE_LIMBS = [['s', 'p'], ['s', 'e'], ['e', 'w'], ['p', 'k'], ['k', 'a'], ['a', 't']];
-const BACK_LEG = [['p', 'k2'], ['k2', 'a2'], ['a2', 't2']];
-const FRONT_LIMBS = [['s1', 's2'], ['n', 'pm'], ['p1', 'p2'], ['s1', 'e1'], ['e1', 'w1'], ['s2', 'e2'], ['e2', 'w2'], ['p1', 'k1'], ['k1', 'a1'], ['p2', 'k2'], ['k2', 'a2']];
+// Each part: from joint, to joint, thickness at each end (drawn in this order, so the arm lies over the torso)
+const SIDE_LIMBS = [['h', 's', 3.4, 4], ['a', 't', 3.4, 2.4], ['k', 'a', 5.4, 3], ['p', 'k', 8, 5.2], ['s', 'p', 9.6, 7.6], ['s', 'e', 5.4, 3.9], ['e', 'w', 4, 2.8]];
+const BACK_LEG = [['a2', 't2', 3.4, 2.4], ['k2', 'a2', 5.4, 3], ['p', 'k2', 8, 5.2]];
+const BACK_ARM = [['s', 'e2', 5.4, 3.9], ['e2', 'w2', 4, 2.8]];
+const FRONT_LIMBS = [['h', 'n', 3.4, 4], ['k1', 'a1', 5.2, 3], ['k2', 'a2', 5.2, 3], ['p1', 'k1', 7.6, 5], ['p2', 'k2', 7.6, 5], ['n', 'pm', 12.5, 9], ['s1', 's2', 6.6, 6.6], ['p1', 'p2', 6.6, 6.6], ['s1', 'e1', 5.4, 3.9], ['e1', 'w1', 4, 2.8], ['s2', 'e2', 5.4, 3.9], ['e2', 'w2', 4, 2.8]];
 
 // a / b: the two poses (joints that move); props: equipment drawn in gold or as faint scenery.
+// legs: 2 draws the far leg (and far arm, when e2 / w2 are given).
 // A point is a joint name, a fixed [x, y], or { j, d: [dx, dy] } (offset from a joint).
 const GUIDE_DEMOS = {
     squat: { a: { e: [108, 82], w: [112, 62] },
@@ -324,9 +327,9 @@ const GUIDE_DEMOS = {
     pushup: { base: { a: [40, 180], t: [30, 184], w: [156, 182] },
         a: { k: [74, 166], p: [108, 152], s: [156, 130], h: [172, 124], e: [156, 156] },
         b: { k: [74, 177], p: [108, 172], s: [158, 166], h: [176, 160], e: [134, 176] } },
-    incline: { base: { p: [70, 150], s: [100, 108], h: [108, 92], k: [104, 156], a: [104, 184], t: [118, 184] },
-        a: { e: [104, 82], w: [108, 58] },
-        b: { e: [80, 122], w: [92, 102] },
+    incline: { base: { p: [70, 148], s: [100, 106], h: [108, 90], k: [104, 150], a: [104, 183], t: [118, 184] },
+        a: { e: [105, 80], w: [109, 56] },
+        b: { e: [80, 121], w: [92, 100] },
         props: [{ type: 'line', from: [58, 162], to: [96, 100], faint: true }, { type: 'db', at: 'w' }] },
     vpress: { a: { e: [108, 82], w: [112, 58] },
         b: { e: [106, 34], w: [108, 10] },
@@ -375,8 +378,8 @@ const GUIDE_DEMOS = {
         b: { p: [128, 84], k: [132, 120], a: [130, 158], t: [144, 158], k2: [124, 120], a2: [118, 152], t2: [130, 156], s: [130, 32], h: [132, 14], e: [130, 58], w: [130, 82] },
         props: [{ type: 'rect', x: 112, y: 160, w: 52, h: 24 }, { type: 'db', at: 'w' }] },
     crunch: { base: { k: [110, 182], a: [70, 182], t: [60, 184], p: [110, 146] },
-        a: { s: [106, 94], h: [104, 76], e: [118, 104], w: [110, 80] },
-        b: { s: [140, 124], h: [150, 138], e: [128, 148], w: [146, 134] },
+        a: { s: [106, 94], h: [104, 76], e: [125, 102], w: [112, 82] },
+        b: { s: [148, 114], h: [160, 127], e: [134, 136], w: [156, 142] },
         props: [{ type: 'line', from: 'w', to: [100, 0], faint: true }] },
     kneeraise: { base: { w: [102, 14], e: [102, 38], s: [100, 62], h: [108, 48], p: [100, 114] },
         a: { k: [100, 150], a: [100, 186], t: [110, 190] },
@@ -389,16 +392,16 @@ const GUIDE_DEMOS = {
         b: { k: [72, 169], p: [104, 157], s: [150, 151], h: [168, 146] },
         props: [{ type: 'line', from: [10, 186], to: [196, 186], faint: true }] },
     swing: { a: { p: [78, 112], k: [96, 146], s: [124, 86], h: [140, 80], e: [114, 112], w: [100, 134] },
-        b: { e: [124, 64], w: [150, 62] },
+        b: { p: [100, 110], k: [100, 146], s: [100, 58], h: [100, 40], e: [125, 64], w: [148, 62] },
         props: [{ type: 'db', at: 'w' }] },
-    uprightRow: { view: 'front',
+    uprightRow: { view: 'front', glide: true,
         a: { e1: [86, 92], e2: [114, 92], w1: [94, 114], w2: [106, 114] },
         b: { e1: [62, 58], e2: [138, 58], w1: [92, 72], w2: [108, 72] } },
-    birdDog: { base: { s: [150, 140], h: [166, 132], p: [96, 140] },
-        a: { e: [150, 162], w: [150, 184], k: [96, 180], a: [60, 182], t: [52, 184] },
-        b: { e: [176, 136], w: [198, 134], k: [66, 140], a: [30, 138], t: [22, 134] },
+    birdDog: { legs: 2, base: { s: [150, 136], h: [166, 128], p: [98, 144], k2: [98, 180], a2: [62, 182], t2: [52, 184], e2: [150, 160], w2: [150, 183] },
+        a: { e: [150, 160], w: [150, 183], k: [98, 180], a: [62, 182], t: [52, 184] },
+        b: { e: [175, 130], w: [198, 126], k: [63, 138], a: [28, 134], t: [18, 128] },
         props: [{ type: 'line', from: [10, 186], to: [196, 186], faint: true }] },
-    deadbug: { base: { h: [50, 146], s: [66, 150], p: [118, 150] },
+    deadbug: { legs: 2, base: { h: [50, 146], s: [66, 150], p: [118, 150], k2: [124, 114], a2: [160, 114], t2: [166, 104], e2: [68, 124], w2: [70, 100] },
         a: { e: [68, 124], w: [70, 100], k: [124, 114], a: [160, 114], t: [166, 104] },
         b: { e: [42, 144], w: [18, 140], k: [152, 144], a: [188, 146], t: [196, 138] },
         props: [{ type: 'line', from: [10, 160], to: [196, 160], faint: true }] },
@@ -412,26 +415,30 @@ const GUIDE_DEMOS = {
         props: [{ type: 'line', from: [88, 134], to: [110, 112], gold: true }, { type: 'line', from: [146, 178], to: [164, 160], faint: true }] },
     abduction: { view: 'front', base: { e1: [78, 84], e2: [122, 84], w1: [90, 106], w2: [110, 106] },
         a: {}, b: { k2: [118, 144], a2: [134, 178] } },
-    fly: { view: 'front',
+    fly: { view: 'front', glide: true,
         a: { e1: [72, 92], w1: [62, 112], e2: [128, 92], w2: [138, 112] },
         b: { e1: [76, 80], w1: [96, 74], e2: [124, 80], w2: [104, 74] },
         props: [{ type: 'line', from: 'w1', to: [8, 184], faint: true }, { type: 'line', from: 'w2', to: [192, 184], faint: true }] },
     pullover: { a: { e: [122, 46], w: [144, 34] }, b: { e: [108, 83], w: [114, 106] },
         props: [{ type: 'line', from: 'w', to: [196, 10], faint: true }, { type: 'db', at: 'w', small: true }] },
-    facepull: { a: { e: [124, 56], w: [148, 54] }, b: { e: [80, 46], w: [112, 36] },
+    facepull: { glide: true, a: { e: [124, 56], w: [148, 54] }, b: { e: [78, 45], w: [101, 38] },
         props: [{ type: 'line', from: 'w', to: [198, 50], faint: true }] },
     legpress: { base: { s: [48, 116], h: [36, 106], p: [80, 156], e: [60, 140], w: [76, 150] },
-        a: { k: [104, 130], a: [134, 118], t: [140, 104] },
-        b: { k: [111, 137], a: [142, 118], t: [150, 104] },
+        a: { k: [92, 122], a: [122, 130], t: [130, 117] },
+        b: { k: [110, 137], a: [141, 119], t: [149, 106] },
         props: [{ type: 'line', from: { j: 't', d: [-6, -14] }, to: { j: 't', d: [12, 16] }, gold: true }, { type: 'line', from: [30, 120], to: [78, 166], faint: true }] },
 };
 Object.assign(GUIDE_DEMOS, {
     dip: { base: { w: [100, 108] },
         a: { e: [98, 84], k: [108, 140], a: [96, 166], t: [104, 176] },
-        b: { s: [100, 80], h: [100, 62], p: [98, 132], e: [76, 90], k: [106, 162], a: [94, 186], t: [102, 192] },
+        b: { s: [104, 80], h: [106, 62], p: [98, 132], e: [79, 92], k: [108, 164], a: [92, 186], t: [102, 192] },
         props: [{ type: 'line', from: [80, 110], to: [122, 110], gold: true }] },
     frontRaise: { a: {}, b: { e: [126, 58], w: [150, 56] }, props: [{ type: 'db', at: 'w' }] },
-    reverseFly: GUIDE_DEMOS.lateral,
+    // Bent over, seen from the front: the torso is foreshortened, the arms open out to the sides
+    reverseFly: { view: 'front', base: { h: [100, 76], s1: [84, 88], s2: [116, 88] },
+        a: { e1: [84, 112], w1: [90, 134], e2: [116, 112], w2: [110, 134] },
+        b: { e1: [60, 82], w1: [38, 74], e2: [140, 82], w2: [162, 74] },
+        props: [{ type: 'db', at: 'w1' }, { type: 'db', at: 'w2' }] },
     shrug: { a: {}, b: { s: [100, 51], e: [100, 77], w: [100, 101] }, props: [{ type: 'db', at: 'w' }] },
     adduction: { view: 'front', base: { e1: [78, 84], e2: [122, 84], w1: [90, 106], w2: [110, 106] },
         a: { k1: [82, 146], a1: [72, 180], k2: [118, 146], a2: [128, 180] }, b: {} },
@@ -439,7 +446,7 @@ Object.assign(GUIDE_DEMOS, {
         a: { p: [78, 146], s: [112, 112], h: [128, 106], e: [116, 140], w: [120, 168] },
         b: { p: [94, 160], s: [146, 150], h: [162, 144], e: [168, 158], w: [190, 168] },
         props: [{ type: 'plate', at: 'w' }] },
-    woodchop: { view: 'front',
+    woodchop: { view: 'front', glide: true,
         a: { e1: [104, 46], w1: [140, 36], e2: [126, 48], w2: [146, 38] },
         b: { e1: [74, 100], w1: [64, 136], e2: [94, 102], w2: [70, 140] },
         props: [{ type: 'line', from: 'w2', to: [196, 10], faint: true }] },
@@ -463,43 +470,110 @@ function demoPoint(ref, pose) {
     return [j[0] + ref.d[0], j[1] + ref.d[1]];
 }
 
-// One SVG element whose numeric attributes glide between the two poses (and back)
-function demoEl(tag, attrsA, attrsB, extra, still) {
-    const anim = still ? '' : Object.keys(attrsA)
-        .filter(k => attrsA[k] !== attrsB[k])
-        .map(k => `<animate attributeName="${k}" values="${attrsA[k]};${attrsB[k]};${attrsB[k]};${attrsA[k]}" keyTimes="0;0.42;0.58;1" dur="3.4s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .35 1;0 0 1 1;.45 0 .35 1"/>`)
-        .join('');
-    const attrs = Object.entries(attrsA).map(([k, v]) => `${k}="${v}"`).join(' ');
-    return `<${tag} ${attrs} ${extra}>${anim}</${tag}>`;
+// A pose part of the way from A to B that keeps every limb its length. Limbs swing from the shoulder and hip;
+// where a hand or foot stays put (bar, floor), the elbow or knee is found between its two fixed ends.
+const DEMO_CHAINS = {
+    side: [['p', 's', 'h'], ['s', 'e', 'w'], ['p', 'k', 'a', 't'], ['p', 'k2', 'a2', 't2']],
+    front: [['s1', 'e1', 'w1'], ['s2', 'e2', 'w2'], ['p1', 'k1', 'a1'], ['p2', 'k2', 'a2']],
+};
+
+function demoFrame(demo, A, B, u) {
+    const mix = (a, b) => a + (b - a) * u;
+    const pose = Object.fromEntries(Object.keys(A).map(j => [j, A[j].map((v, i) => mix(v, B[j][i]))]));
+    const span = (P, a, b) => Math.hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]);
+    const swing = (a, b) => {   // b turns around a, the short way
+        const angle = P => Math.atan2(P[b][1] - P[a][1], P[b][0] - P[a][0]);
+        const turn = Math.atan2(Math.sin(angle(B) - angle(A)), Math.cos(angle(B) - angle(A)));
+        const len = mix(span(A, a, b), span(B, a, b)), t = angle(A) + turn * u;
+        pose[b] = [pose[a][0] + len * Math.cos(t), pose[a][1] + len * Math.sin(t)];
+    };
+    // glide: limbs moving toward or away from the viewer, where a straight path reads better than a swing
+    const planted = j => Math.hypot(B[j][0] - A[j][0], B[j][1] - A[j][1]) < 6;
+    if (!demo.glide) DEMO_CHAINS[demo.view === 'front' ? 'front' : 'side'].forEach(([a, b, c, d]) => {
+        if (!A[b] || !A[c]) return;
+        if (b !== 's' && planted(c)) {
+            const l1 = mix(span(A, a, b), span(B, a, b)), l2 = mix(span(A, b, c), span(B, b, c));
+            const dx = pose[c][0] - pose[a][0], dy = pose[c][1] - pose[a][1], dist = Math.max(0.01, Math.hypot(dx, dy));
+            const along = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), out = Math.sqrt(Math.max(0, l1 * l1 - along * along));
+            const bend = P => (P[c][0] - P[a][0]) * (P[b][1] - P[a][1]) - (P[c][1] - P[a][1]) * (P[b][0] - P[a][0]);
+            const side = Math.abs(bend(A)) > Math.abs(bend(B)) ? Math.sign(bend(A)) : Math.sign(bend(B));
+            if (dist < l1 + l2) pose[b] = [pose[a][0] + (dx * along - dy * out * side) / dist, pose[a][1] + (dy * along + dx * out * side) / dist];
+        } else {
+            swing(a, b);
+            swing(b, c);
+        }
+        if (d && A[d]) swing(c, d);
+    });
+    if (demo.view === 'front') {
+        pose.n = [(pose.s1[0] + pose.s2[0]) / 2, (pose.s1[1] + pose.s2[1]) / 2];
+        pose.pm = [(pose.p1[0] + pose.p2[0]) / 2, (pose.p1[1] + pose.p2[1]) / 2];
+    }
+    return pose;
+}
+
+// The same easing both ways, as numbers (cubic-bezier .45 0 .35 1): everything is drawn frame by frame, so hands stay on the bar
+function demoEase(x) {
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 24; i++) {
+        const t = (lo + hi) / 2;
+        if (3 * (1 - t) * (1 - t) * t * 0.45 + 3 * (1 - t) * t * t * 0.35 + t * t * t < x) lo = t; else hi = t;
+    }
+    const t = (lo + hi) / 2;
+    return 3 * (1 - t) * t * t + t * t * t;
+}
+
+const DEMO_STEPS = 8;
+const DEMO_GO = Array.from({ length: DEMO_STEPS + 1 }, (_, i) => i / DEMO_STEPS);
+const DEMO_TIMES = [...DEMO_GO.map(x => x * 0.42), ...DEMO_GO.map(x => 0.58 + x * 0.42)].map(t => t.toFixed(4)).join(';');
+
+// One SVG element; attrs(pose) gives its moving attributes
+function demoEl(tag, frames, attrs, extra) {
+    const all = frames.map(attrs);
+    const moving = Object.keys(all[0]).filter(k => all.some(f => f[k] !== all[0][k])).map(k =>
+        `<animate attributeName="${k}" dur="3.4s" repeatCount="indefinite" calcMode="linear" keyTimes="${DEMO_TIMES}" values="${[...all, ...all.slice().reverse()].map(f => f[k]).join(';')}"/>`).join('');
+    return `<${tag} ${Object.entries(all[0]).map(([k, v]) => `${k}="${v}"`).join(' ')} ${extra}>${moving}</${tag}>`;
+}
+
+// A limb: two round ends of their own thickness joined by straight sides
+function limbPath(a, b, ra, rb) {
+    const n = v => v.toFixed(1);
+    const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.max(0.01, Math.hypot(dx, dy));
+    const dir = Math.atan2(dy, dx), lean = Math.acos(Math.max(-1, Math.min(1, (ra - rb) / len)));
+    const at = (c, r, angle) => `${n(c[0] + r * Math.cos(angle))} ${n(c[1] + r * Math.sin(angle))}`;
+    return `M${at(a, ra, dir + lean)}A${ra} ${ra} 0 1 1 ${at(a, ra, dir - lean)}L${at(b, rb, dir - lean)}A${rb} ${rb} 0 0 1 ${at(b, rb, dir + lean)}Z`;
 }
 
 function guideDemoSvg(move) {
     const demo = GUIDE_DEMOS[move];
     if (!demo) return '';
-    const still = prefersReducedMotion();
     const A = demoPose(demo, 'a');
     const B = demoPose(demo, 'b');
+    // Reduce Motion: the starting pose, standing still
+    const frames = prefersReducedMotion() ? [A] : DEMO_GO.map(x => demoFrame(demo, A, B, demoEase(x)));
     const r = n => Math.round(n * 10) / 10;
-    const line = (pa1, pa2, pb1, pb2, cls) => demoEl('line',
-        { x1: r(pa1[0]), y1: r(pa1[1]), x2: r(pa2[0]), y2: r(pa2[1]) },
-        { x1: r(pb1[0]), y1: r(pb1[1]), x2: r(pb2[0]), y2: r(pb2[1]) }, `class="${cls}"`, still);
+    const line = (from, to, cls) => demoEl('line', frames, P => {
+        const a = demoPoint(from, P), b = demoPoint(to, P);
+        return { x1: r(a[0]), y1: r(a[1]), x2: r(b[0]), y2: r(b[1]) };
+    }, `class="${cls}"`);
+    const limb = ([m, n, ra, rb], cls) => demoEl('path', frames, P => ({ d: limbPath(P[m], P[n], ra, rb) }), `class="${cls}"`);
+    const circle = (j, extra) => demoEl('circle', frames, P => ({ cx: r(P[j][0]), cy: r(P[j][1]) }), extra);
+    const props = demo.props || [];
     const parts = [];
     // Scenery and cables behind the figure
-    (demo.props || []).filter(p => p.type === 'rect').forEach(p => parts.push(`<rect class="gd-faint-fill" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="3"/>`));
-    (demo.props || []).filter(p => p.type === 'line' && p.faint).forEach(p =>
-        parts.push(line(demoPoint(p.from, A), demoPoint(p.to, A), demoPoint(p.from, B), demoPoint(p.to, B), 'gd-faint')));
+    props.filter(p => p.type === 'rect').forEach(p => parts.push(`<rect class="gd-faint-fill" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="3"/>`));
+    props.filter(p => p.type === 'line' && p.faint).forEach(p => parts.push(line(p.from, p.to, 'gd-faint')));
     parts.push('<line class="gd-floor" x1="6" y1="186" x2="194" y2="186"/>');
-    if (demo.legs === 2) BACK_LEG.forEach(([m, n]) => parts.push(line(A[m], A[n], B[m], B[n], 'gd-limb back')));
-    (demo.view === 'front' ? FRONT_LIMBS : SIDE_LIMBS).forEach(([m, n]) => parts.push(line(A[m], A[n], B[m], B[n], 'gd-limb')));
-    parts.push(demoEl('circle', { cx: r(A.h[0]), cy: r(A.h[1]) }, { cx: r(B.h[0]), cy: r(B.h[1]) }, 'r="9" class="gd-head"', still));
+    if (demo.legs === 2) BACK_LEG.forEach(l => parts.push(limb(l, 'gd-limb back')));
+    if (demo.view !== 'front' && A.e2) BACK_ARM.forEach(l => parts.push(limb(l, 'gd-limb back')));
+    (demo.view === 'front' ? FRONT_LIMBS : SIDE_LIMBS).forEach(l => parts.push(limb(l, 'gd-limb')));
+    parts.push(circle('h', 'r="9.5" class="gd-head"'));
     // Equipment in front, in gold
-    (demo.props || []).forEach(p => {
-        if (p.type === 'line' && !p.faint) parts.push(line(demoPoint(p.from, A), demoPoint(p.to, A), demoPoint(p.from, B), demoPoint(p.to, B), 'gd-gear'));
-        if (p.type === 'plate') parts.push(demoEl('circle', { cx: r(A[p.at][0]), cy: r(A[p.at][1]) }, { cx: r(B[p.at][0]), cy: r(B[p.at][1]) }, 'r="12" class="gd-plate"', still));
+    props.forEach(p => {
+        if (p.type === 'line' && !p.faint) parts.push(line(p.from, p.to, 'gd-gear'));
+        if (p.type === 'plate') parts.push(circle(p.at, 'r="12" class="gd-plate"'));
         if (p.type === 'db') {
             const w = p.small ? 8 : 16;
-            parts.push(demoEl('rect', { x: r(A[p.at][0] - w / 2), y: r(A[p.at][1] - 4) }, { x: r(B[p.at][0] - w / 2), y: r(B[p.at][1] - 4) },
-                `width="${w}" height="8" rx="3" class="gd-db"`, still));
+            parts.push(demoEl('rect', frames, P => ({ x: r(P[p.at][0] - w / 2), y: r(P[p.at][1] - 4) }), `width="${w}" height="8" rx="3" class="gd-db"`));
         }
     });
     return `<svg class="guide-demo" viewBox="0 0 200 200" aria-hidden="true">${parts.join('')}</svg>`;

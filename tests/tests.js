@@ -593,12 +593,30 @@
         });
     });
 
+    await check('Guide figures keep their limb lengths through every movement, and hands stay on fixed bars', () => {
+        const span = (P, a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
+        Object.entries(GUIDE_DEMOS).filter(([, demo]) => !demo.glide).forEach(([move, demo]) => {
+            const A = demoPose(demo, 'a'), B = demoPose(demo, 'b');
+            const bones = demo.view === 'front' ? [['s1', 'e1'], ['e1', 'w1'], ['p1', 'k1'], ['k1', 'a1']] : [['s', 'p'], ['s', 'e'], ['e', 'w'], ['p', 'k'], ['k', 'a']];
+            [0, 0.25, 0.5, 0.75, 1].forEach(u => {
+                const P = demoFrame(demo, A, B, u);
+                Object.values(P).forEach(([x, y]) => assert(isFinite(x) && isFinite(y), `${move}: bad point at ${u}`));
+                bones.forEach(([a, b]) => {
+                    const want = span(A, a, b) + (span(B, a, b) - span(A, a, b)) * u;
+                    assert(Math.abs(span(P, a, b) - want) <= Math.max(3, want * 0.12), `${move} ${a}${b} at ${u}: ${span(P, a, b).toFixed(1)} instead of ${want.toFixed(1)}`);
+                });
+            });
+        });
+        const up = GUIDE_DEMOS.vpull, hand = demoFrame(up, demoPose(up, 'a'), demoPose(up, 'b'), 0.5).w1;
+        equal(hand.map(Math.round).join(), '66,18', 'the hand left the bar');
+    });
+
     await check('The guide opens for every exercise of every program', () => {
         Object.keys(PROGRAMS).filter(id => !id.startsWith('custom-')).forEach(id => {
             currentProgram = id;
             PROGRAMS[id].exercises.forEach(e => {
                 openGuide(e.id);
-                assert(document.querySelector('#guideBody .guide-demo line'), `no demo drawn for ${e.name}`);
+                assert(document.querySelectorAll('#guideBody .guide-demo .gd-limb').length >= 7 && !/NaN/.test(document.querySelector('#guideBody .guide-demo').innerHTML), `no demo drawn for ${e.name}`);
                 assert(document.querySelectorAll('#guideBody .guide-cues li').length === 3, `cues missing for ${e.name}`);
             });
         });
@@ -758,6 +776,7 @@
             const names = json.meshes.map(m => m.name);
             MUSCLE_GROUPS.forEach(g => assert(names.includes(`g_${g.id}`), `no ${figure} 3D mesh for ${g.name}`));
             assert(names.includes('rest'), `no ${figure} skin outside the muscle groups`);
+            assert(json.meshes.every(m => 'COLOR_0' in m.primitives[0].attributes), `no ${figure} shading between muscles`);
             assert(buf.byteLength < 1024 * 1024, `${figure} 3D body too heavy for a phone: ${Math.round(buf.byteLength / 1024)} KB`);
         }
     });
@@ -778,6 +797,92 @@
             localStorage.removeItem('odyr_body');
             userProfile = saved;
         }
+    });
+
+    await check('Today: tapping a muscle row lights only that muscle; dropped 3D graphics leave the flat map', async () => {
+        const saved = { mode: bodyMode, all: bodyRowsAll, drops: body3dDrops };
+        try {
+            showScreen('app');
+            switchTab('today');
+            bodyMode = 'week';
+            bodyMuscle = null;
+            const sets = { gl: 12, qd: 6, ch: 4, ab: 2, sh: 2, ub: 1 };
+            const real = window.weeklyMuscleSets;
+            window.weeklyMuscleSets = () => sets;
+            try {
+                renderTodayBody({ sets: { gl: 6, qd: 3 }, main: ['gl', 'qd'] }, false);
+                const el = document.getElementById('todayMuscles');
+                equal(el.querySelectorAll('button.bs-row').length, 4, 'four rows first');
+                showAllBodyRows();
+                equal(el.querySelectorAll('button.bs-row').length, 6, '+2 more does not open');
+                setBodyMuscle('qd');
+                equal(el.querySelectorAll('.bs-row.on').length, 1, 'the tapped row is not marked');
+                const flat = el.querySelector('.b3-flat').innerHTML;
+                assert(flat.includes(BODY_COLORS[2]) && !flat.includes('odyrGold'), 'other muscles stayed lit');
+                setBodyMuscle('qd');
+                assert(el.querySelector('.b3-flat').innerHTML.includes('odyrGold'), 'tapping again does not bring them back');
+                setBodyMuscle('qd');
+                setBodyMode('session');
+                equal(bodyMuscle, null, 'the muscle stays picked in another view');
+                Object.keys(BODY_ANGLES).forEach(g => assert(MUSCLE_GROUPS.some(m => m.id === g), `angle for unknown ${g}`));
+                MUSCLE_GROUPS.forEach(g => assert(Number.isFinite(BODY_ANGLES[g.id]), `no angle for ${g.id}`));
+                // Every muscle of another day is let go
+                setBodyMuscle('gl');
+                const day = todayDay;
+                todayDay = (day || 0) + 1;
+                renderTodayBody({ sets: { gl: 2, ch: 6 }, main: ['ch'] }, false);
+                equal(bodyMuscle, null, 'a muscle stayed picked on another day, with no row to tap off');
+                todayDay = day;
+                // A real drop leaves the flat map; a quick one counts, one in the first minute only
+                if (webglAvailable()) {
+                    body3dDrops = 0;
+                    await mountBody3d(el.querySelector('.body3d'), {});
+                    if (body3d) {
+                        body3d.renderer.domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+                        assert(!body3d && !el.querySelector('canvas'), 'an empty 3D box stayed after a drop');
+                        await mountBody3d(el.querySelector('.body3d'), {});
+                        if (body3d) {
+                            body3d.born -= 120000;
+                            body3d.renderer.domElement.dispatchEvent(new Event('webglcontextlost', { cancelable: true }));
+                            equal(body3dDrops, 0, 'a drop after a good while counted against 3D');
+                        }
+                    }
+                    let probes = 0;
+                    const real2 = HTMLCanvasElement.prototype.getContext;
+                    HTMLCanvasElement.prototype.getContext = function (...a) { probes++; return real2.apply(this, a); };
+                    webglAvailable(); webglAvailable();
+                    HTMLCanvasElement.prototype.getContext = real2;
+                    equal(probes, 0, 'every render opens another graphics context');
+                }
+                // Dropped twice: no more 3D, the flat map stays
+                unmountBody3d();
+                body3dDrops = 2;
+                await mountBody3d(el.querySelector('.body3d'), {});
+                assert(!el.querySelector('canvas') && !el.querySelector('.body3d.live'), 'the 3D came back as an empty box');
+            } finally {
+                window.weeklyMuscleSets = real;
+            }
+        } finally {
+            bodyMode = saved.mode; bodyRowsAll = saved.all; body3dDrops = saved.drops; bodyMuscle = null;
+            renderToday();
+        }
+    });
+
+    await check('Small text is readable: 4.5 to 1 or better on the page, on cards and on the tab bar', () => {
+        const css = getComputedStyle(document.documentElement);
+        const lum = hex => {
+            const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+        ['--text', '--text-dim', '--text-muted'].forEach(token => {
+            const color = css.getPropertyValue(token).trim();
+            [['page', '#13100e'], ['card', '#24201b'], ['tab bar', '#28231e']].forEach(([where, bg]) =>
+                assert(ratio(color, bg) >= 4.5, `${token} on ${where}: ${ratio(color, bg).toFixed(2)}`));
+        });
+        showScreen('app');
+        switchTab('today');
+        assert(!document.getElementById('startWorkoutBtn').classList.contains('secondary'), 'Start is not the gold button');
     });
 
     await check('The body map lights the right muscles and filters the library', () => {
@@ -1008,10 +1113,10 @@
             rememberGender();
             showScreen('selector');
             const order = [...document.querySelectorAll('#programSelector .program-card:not(.custom-card)')]
-                .map(c => (c.getAttribute('onclick').match(/'([^']+)'/) || [])[1]).filter(id => PROGRAMS[id]);
+                .map(c => cardProgramId(c)).filter(id => PROGRAMS[id]);
             assert(order.slice(0, 2).every(id => PROGRAMS[id].gender === 'female'), `women's programs not first: ${order.join(', ')}`);
             equal(document.querySelector('#programSelector .program-index').textContent, '01', 'cards renumbered');
-            const ids = sel => [...document.querySelectorAll(sel)].map(c => (c.getAttribute('onclick').match(/'([^']+)'/) || [])[1]);
+            const ids = sel => [...document.querySelectorAll(sel)].map(c => cardProgramId(c));
             assert(ids('#forYouGrid .program-card').every(id => !PROGRAMS[id].gender || PROGRAMS[id].gender === 'female'), 'For you holds a men\'s program');
             assert(ids('#moreProgramGrid .program-card').length && ids('#moreProgramGrid .program-card').every(id => PROGRAMS[id].gender === 'male'), 'men\'s programs not under More programs');
             const more = document.getElementById('morePrograms');
@@ -1037,7 +1142,7 @@
         // The same key facts on every card: difficulty and days a week in the tag, equipment last in the details
         showScreen('selector');
         cards.forEach(card => {
-            const p = PROGRAMS[(card.getAttribute('onclick').match(/'([^']+)'/) || [])[1]];
+            const p = PROGRAMS[cardProgramId(card)];
             const name = card.querySelector('.program-title').textContent;
             assert(p.level >= 1 && p.level <= 3 && p.perWeek && p.equipment, `${name}: missing level, days or equipment`);
             equal(card.querySelectorAll('.program-tag .lvl i.on').length, p.level, `${name}: level bars`);
@@ -1864,7 +1969,7 @@
             programKind = null;
             showScreen('selector');
             equal(programKind, isCardioProgram() ? 'cardio' : 'lifting', 'opens on the kind of program you are on');
-            const ids = sel => [...document.querySelectorAll(sel)].map(c => (c.getAttribute('onclick').match(/'([^']+)'/) || [])[1]);
+            const ids = sel => [...document.querySelectorAll(sel)].map(c => cardProgramId(c));
             const cardioIds = ids('#cardioProgramGrid .program-card');
             assert(cardioIds.length === 3 && cardioIds.every(id => isCardioProgram(PROGRAMS[id])), `cardio tab holds ${cardioIds.join(', ')}`);
             assert(ids('#liftingPrograms .program-card').every(id => !isCardioProgram(PROGRAMS[id])), 'a cardio program under Lifting');
@@ -2436,6 +2541,120 @@
         currentProgram = savedProgram;
         showScreen('app');
         assert(COACH_SCIENCE.some(sec => sec.title === 'Warm-up'), 'How the coach works explains it');
+    });
+
+    await check('The rest ring follows the rest, the workout warms set by set, and the horizon follows hour and landmark', () => {
+        activeWorkout = null;
+        beginWorkout(null);
+        const rows = Object.values(activeWorkout.rows).flat();
+        rows[0].done = true;
+        updateWorkoutClock();
+        equal(document.getElementById('workoutScreen').style.getPropertyValue('--ember'), (1 / rows.length).toFixed(3), 'ember');
+        startRest(100);
+        rest.endAt = Date.now() + 50000;
+        tickRest();
+        const arc = () => Number(document.getElementById('restRing').style.getPropertyValue('--arc'));
+        assert(Math.abs(arc() - 50) < 1, `half way the ring shows ${arc()}`);
+        rest.endAt = Date.now() - 10;
+        rest.beeped = true;
+        tickRest();
+        equal(arc(), 100, 'the ring is whole at the end');
+        stopRest();
+        equal([3, 6, 12, 19, 23].map(h => skyOfHour(h)).join(' '), 'night dawn day dusk night', 'sky');
+        assert(horizonSvg(1, 1, 'day') !== horizonSvg(2, 1, 'day'), 'each landmark has its own ridge');
+        activeWorkout = null;
+        try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
+        showScreen('app');
+    });
+
+    await check('Program cards rest folded with an emblem; a tap opens one and only Select program chooses it', () => {
+        const saved = currentProgram, original = window.selectProgram, chosen = [];
+        window.selectProgram = id => chosen.push(id);
+        try {
+            showScreen('selector');
+            const cards = [...document.querySelectorAll('#programSelector .program-card:not(.custom-card):not(.build-card)')];
+            cards.forEach(c => assert(c.querySelector('.program-emblem'), `${c.querySelector('.program-title').textContent} has no emblem`));
+            const [a, b] = document.querySelectorAll('#forYouGrid .program-card');
+            assert(getComputedStyle(a.querySelector('.program-cta')).display === 'none', 'folded card shows its button');
+            a.querySelector('.program-head').click();
+            assert(a.classList.contains('open') && !chosen.length, 'the header should open, not choose');
+            equal(a.querySelector('.program-head').getAttribute('aria-expanded'), 'true', 'says it is open');
+            b.querySelector('.program-head').click();
+            assert(b.classList.contains('open') && !a.classList.contains('open'), 'one open at a time');
+            b.querySelector('.program-cta').click();
+            equal(chosen.join(), b.dataset.program, 'Select program chooses its own program');
+            b.querySelector('.program-head').click();
+            assert(!b.classList.contains('open') && chosen.length === 1, 'the header folds it again');
+        } finally {
+            window.selectProgram = original;
+            currentProgram = saved;
+            showScreen('app');
+        }
+    });
+
+    await check('Small buttons have a finger-sized target (40px or more) beyond what is drawn', () => {
+        const target = el => { const r = el.getBoundingClientRect(), c = getComputedStyle(el, '::after');
+            return c.content === 'none' || c.position !== 'absolute' ? r.height : r.height - parseFloat(c.top) - parseFloat(c.bottom); };
+        activeWorkout = null;
+        showScreen('app');
+        const small = new Set();
+        ['today', 'steps'].forEach(tab => {
+            switchTab(tab);
+            document.querySelectorAll('.page.active .mw-link, .page.active .bl-step, .page.active .insight-close, .page.active .swap-btn, .page.active .sub-back, .topbar .btn-switch').forEach(el => {
+                if (el.offsetWidth && target(el) < 40) small.add(`${el.className} ${Math.round(target(el))}`);
+            });
+        });
+        beginWorkout(null);
+        document.querySelectorAll('#workoutBody .wo-card.current .swap-btn').forEach(el => { if (target(el) < 40) small.add(`${el.className} ${Math.round(target(el))}`); });
+        activeWorkout = null;
+        try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
+        showScreen('app');
+        switchTab('today');
+        equal([...small].join(', '), '', 'too small');
+        // A bigger target must not reach into its neighbour: each weigh-in's cross stays in its own row, the library link below the rows
+        switchTab('settings');
+        renderBodyweight();
+        document.querySelectorAll('.bw-row button').forEach(b => {
+            const row = b.parentElement.getBoundingClientRect(), r = b.getBoundingClientRect(), c = getComputedStyle(b, '::after');
+            assert(r.top + parseFloat(c.top) >= row.top - 0.5 && r.bottom - parseFloat(c.bottom) <= row.bottom + 0.5, 'a delete target leaves its row');
+        });
+        switchTab('today');
+    });
+
+    await check('Labels share one style, and big numbers one typeface', () => {
+        activeWorkout = null;
+        showScreen('app');
+        const labels = {}, fonts = new Set();
+        ['today', 'progress'].forEach(tab => {
+            switchTab(tab);
+            document.querySelectorAll('.focus-kicker, .ring-kicker, .rt-label, .saga-kicker, .ce-kicker, .quests-kicker, .ov-kicker').forEach(el => {
+                if (!el.offsetWidth) return;
+                const c = getComputedStyle(el);
+                labels[`${c.fontSize} ${c.letterSpacing} ${c.fontWeight}`] = el.className || el.tagName;
+            });
+            document.querySelectorAll('.ov-value strong, .sc-value, .ce-text strong, .habits-count').forEach(el => {
+                if (el.offsetWidth) fonts.add(getComputedStyle(el).fontFamily + getComputedStyle(el).fontWeight);
+            });
+        });
+        equal(Object.keys(labels).length, 1, JSON.stringify(labels));
+        equal(fonts.size, 1, [...fonts].join(' / '));
+    });
+
+    await check('Workout mode: gold on the next set to tick, on Finish only when every set is done', () => {
+        activeWorkout = null;
+        beginWorkout(null);
+        const finish = document.getElementById('woFinish');
+        assert(!finish.classList.contains('btn-primary'), 'Finish is gold before any set');
+        const card = document.querySelector('.wo-card.current');
+        const gold = () => [...card.querySelectorAll('.set-row')].filter(r => r.matches('.wo-card.current .set-row:not(.done):not(.set-row:not(.done) ~ .set-row)'));
+        equal(gold().length, 1, 'exactly one next set');
+        equal(gold()[0], card.querySelector('.set-row'), 'the first set comes first');
+        Object.values(activeWorkout.rows).flat().forEach(r => { r.done = true; r.reps = '8'; });
+        updateWorkoutFocus();
+        assert(finish.classList.contains('btn-primary'), 'Finish is not gold when every set is done');
+        activeWorkout = null;
+        try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
+        showScreen('app');
     });
 
     await check('Workout mode: remove a set, skip the rest, or one set of each when short on time', () => {

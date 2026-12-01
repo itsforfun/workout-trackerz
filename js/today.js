@@ -284,7 +284,7 @@ function renderToday() {
         btn.classList.remove('secondary');
     } else {
         btn.innerHTML = `${PLAY_ICON} ${todayDay === nextDay ? 'Start workout' : `Start ${escapeHtml(prog.days[todayDay])} instead`}`;
-        btn.classList.toggle('secondary', todayDay !== nextDay);
+        btn.classList.remove('secondary');   // gold marks the next action, whichever day is picked
     }
 
     renderMobility();

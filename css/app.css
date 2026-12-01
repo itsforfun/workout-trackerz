@@ -362,7 +362,6 @@
     .rest-bar { position:fixed; left:0; right:0; bottom:0; z-index:60; background:var(--surface2); border-top:1px solid var(--border-bright); transform:translateY(110%); transition:transform 0.25s; padding-bottom:env(safe-area-inset-bottom); }
     .rest-bar.show { transform:translateY(0); }
     .rest-bar.done { background:#3a3020; }
-    .rest-fill { height:3px; background:var(--accent); width:100%; transition:width 1s linear; }
     .rest-content { display:flex; align-items:center; gap:10px; padding:12px 16px; max-width:640px; margin:0 auto; }
     .rest-label { font-size:0.6rem; color:var(--text-muted); letter-spacing:2px; }
     .rest-time { font-family:'Bebas Neue',sans-serif; font-size:2rem; letter-spacing:2px; flex:1; }
@@ -408,8 +407,8 @@
         --border:rgba(240,232,216,0.08);
         --border-bright:rgba(240,232,216,0.15);
         --text:#f3ece0;
-        --text-dim:#b3a58f;
-        --text-muted:#7f725f;
+        --text-dim:#c2b5a0;
+        --text-muted:#9c8d76;
         --accent:#d9b25f;
         --green:#dcc89e;
         --blue:#b0a491;
@@ -462,7 +461,7 @@
     .form-label { font-size:0.78rem; font-weight:500; letter-spacing:0; text-transform:none; color:var(--text-dim); margin-bottom:8px; }
     .form-input { border-radius:var(--radius-sm); padding:13px 14px; font-size:0.95rem; background:rgba(0,0,0,0.28); border:1px solid var(--border-bright); transition:border-color 0.2s, box-shadow 0.2s; }
     .form-input:focus { border-color:rgba(217,178,95,0.7); box-shadow:0 0 0 4px rgba(217,178,95,0.12); }
-    select.form-input { appearance:none; -webkit-appearance:none; padding-right:38px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b3a58f' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; background-size:16px; }
+    select.form-input { appearance:none; -webkit-appearance:none; padding-right:38px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2b5a0' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; background-size:16px; }
     .auth-error { border-radius:var(--radius-sm); font-size:0.8rem; line-height:1.5; padding:12px 14px; background:rgba(224,122,95,0.08); border-color:rgba(224,122,95,0.4); color:#f0a48f; }
     .auth-error.info { background:rgba(220,200,158,0.08); border-color:rgba(220,200,158,0.4); color:var(--green); }
 
@@ -608,7 +607,6 @@
     .rest-label { font-weight:600; letter-spacing:0.18em; }
     .rest-time { font-family:var(--font-num); font-size:1.7rem; letter-spacing:0; }
     .rest-btn { border-radius:999px; font-size:0.72rem; padding:8px 12px; }
-    .rest-fill { background:var(--gold); }
 
     /* Celebration */
     .celebrate { background:radial-gradient(circle at 50% 40%,rgba(217,178,95,0.16),rgba(10,8,6,0.94) 60%); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
@@ -973,7 +971,7 @@
     .workout-progress span { display:block; height:100%; width:0; background:linear-gradient(90deg,rgba(240,232,216,0.25),rgba(240,232,216,0.8)); transition:width 0.6s var(--ease); }
     .wo-card { transition:opacity 0.35s var(--ease), box-shadow 0.35s var(--ease), transform 0.35s var(--ease); }
     .wo-card.current { box-shadow:var(--lift), inset 0 0 0 1px rgba(240,232,216,0.14); }
-    .wo-card.upcoming { opacity:0.5; }
+    .wo-card.upcoming { opacity:0.8; }
     .wo-card.upcoming:focus-within { opacity:1; }
     .wo-card.complete { box-shadow:var(--lift); }
     .wo-card.complete:not(.expanded) { cursor:pointer; }
@@ -994,7 +992,6 @@
     .rest-time { grid-area:time; font-size:2.6rem; font-weight:200; line-height:1; }
     .rest-actions { grid-area:actions; display:grid; grid-template-columns:repeat(3,1fr); gap:var(--s2); }
     .rest-btn { padding:10px 0; background:rgba(255,255,255,0.05); border:none; color:var(--text); }
-    .rest-fill { height:2px; background:linear-gradient(90deg,rgba(240,232,216,0.3),rgba(240,232,216,0.85)); }
 
     /* ── Signature: new record ── */
     .record { position:fixed; inset:0; z-index:520; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--s2);
@@ -1106,7 +1103,6 @@
     .empty-state h3 { font-size:1.05rem; font-weight:500; margin-bottom:6px; }
     .empty-state p { font-size:0.82rem; color:var(--text-muted); line-height:1.55; max-width:280px; margin:0 auto; }
     .empty-state .btn { margin-top:var(--s5); }
-    .empty-icon { width:56px; height:56px; margin:0 auto var(--s4); display:grid; place-items:center; border-radius:50%; color:var(--text-dim); background:rgba(255,255,255,0.03); box-shadow:inset 0 0 0 1px rgba(240,232,216,0.1); }
     #page-progress.is-empty #progressWelcome { display:block; }
     #page-progress.is-empty #progressSummary, #page-progress.is-empty .progress-panel, #page-progress.is-empty #progressList { display:none; }
     .empty-state.compact { background:none; box-shadow:none; padding:var(--s6) var(--s4); margin:0; }
@@ -1536,9 +1532,9 @@
 .guide-modal { max-height:88vh; overflow-y:auto; }
 .guide-stage { margin:-4px -4px var(--s4); border-radius:var(--r-inner); background:radial-gradient(240px 180px at 50% 40%, rgba(217,178,95,0.1), transparent 70%), #171310; }
 .guide-demo { display:block; width:100%; max-width:260px; margin:0 auto; aspect-ratio:1; }
-.gd-limb { stroke:var(--text); stroke-width:5; stroke-linecap:round; }
-.gd-limb.back { opacity:0.35; }
-.gd-head { fill:var(--text); }
+.gd-limb { fill:url(#gdBronze); stroke:#171310; stroke-width:1; stroke-linejoin:round; }
+.gd-limb.back { opacity:0.42; }
+.gd-head { fill:url(#gdBronze); stroke:#171310; stroke-width:1; }
 .gd-gear { stroke:#d9b25f; stroke-width:4; stroke-linecap:round; }
 .gd-plate { fill:#1d1814; stroke:#d9b25f; stroke-width:3.5; }
 .gd-db { fill:#d9b25f; }
@@ -1795,7 +1791,7 @@
 .ov-sub { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; width:100%; margin-top:auto; font-size:0.72rem; color:var(--text-dim); }
 .ov-gold { color:var(--accent); font-weight:500; }
 .ov-medals { display:flex; gap:4px; }
-.ov-medals svg { width:26px; height:26px; }
+.ov-medals svg { width:28px; height:28px; }
 
 #page-progress.is-empty #liftsHead { display:none; }
 
@@ -2285,8 +2281,6 @@ div.ring-tile { cursor:default; }
 .b3-corner.tr { top:8px; right:8px; border-top-width:1.5px; border-right-width:1.5px; }
 .b3-corner.bl { bottom:8px; left:8px; border-bottom-width:1.5px; border-left-width:1.5px; }
 .b3-corner.br { bottom:8px; right:8px; border-bottom-width:1.5px; border-right-width:1.5px; }
-.mw-credit { margin-top:var(--s2); font-size:0.62rem; color:var(--text-muted); text-align:center; }
-.body3d:not(.live) ~ .mw-credit { display:none; }
 
 /* ═══ PROLOGUE: THE STORY OF ODYR (v1.95) ═══ */
 .prologue-screen { position:fixed; inset:0; z-index:60; display:none; flex-direction:column; align-items:center; justify-content:space-between;
@@ -2417,29 +2411,29 @@ div.ring-tile { cursor:default; }
 .reveal-lock { display:flex; flex-direction:column; align-items:center; gap:var(--s2); margin:var(--s5) 0; padding:var(--s5) var(--s4); border-radius:var(--r-card); background:var(--raised); text-align:center; }
 .reveal-lock strong { font-weight:500; font-size:1rem; }
 .reveal-lock span { color:var(--text-dim); font-size:0.85rem; line-height:1.5; }
-.ov-link .ov-medals { display:inline-flex; gap:2px; vertical-align:middle; margin-right:6px; }
+.ov-link { white-space:nowrap; }
+.ov-link .ov-medals { display:flex; gap:6px; margin:0 0 6px; }
 
 /* ── One body on Today (v2.4): the turning figure beside its sets, Session | This week ── */
 #todayMuscles:empty, #restBody:empty { display:none; }
 #restBody { margin-bottom:var(--s3); padding:var(--s3); border-radius:var(--r-card); background:var(--raised); box-shadow:var(--lift); }
-.body-hero { margin:var(--s2) 0 var(--s3); padding:var(--s2); border-radius:var(--r-inner); background:radial-gradient(150px 200px at 25% 45%, rgba(217,178,95,0.08), transparent 75%), rgba(0,0,0,0.16); }
+.body-hero { margin:var(--s2) 0 var(--s3); padding:0; background:radial-gradient(170px 230px at 24% 42%, rgba(217,178,95,0.10), transparent 78%); }
 #restBody .body-hero { margin:0; background:none; padding:0; }
-.bh-main { display:grid; grid-template-columns:minmax(0,46%) minmax(0,1fr); gap:var(--s3); align-items:stretch; }
-.bh-main .body3d { min-height:250px; display:flex; align-items:center; justify-content:center; }
-.bh-main .b3-stage { width:100%; height:250px; margin:0; }
+.bh-main { display:grid; grid-template-columns:minmax(0,50%) minmax(0,1fr); gap:var(--s3); align-items:stretch; }
+.bh-main .body3d { min-height:305px; display:flex; align-items:center; justify-content:center; }
+.bh-main .b3-stage { width:100%; height:305px; margin:0; background:none; }
+.bh-main .b3-corner { opacity:0.45; }
 .bh-main .b3-flat { width:100%; }
 .bh-main .b3-flat .bm-side { height:120px; }
 .bh-read { display:flex; flex-direction:column; justify-content:center; gap:7px; min-width:0; padding:var(--s1) var(--s1) var(--s1) 0; }
 .bh-seg { display:flex; padding:2px; margin-bottom:4px; border-radius:9px; background:rgba(240,232,216,0.06); }
-.bh-seg button { flex:1 1 auto; min-width:0; min-height:32px; padding:0 5px; border:none; border-radius:7px; background:none; color:var(--text-muted); font:inherit; font-size:0.64rem; font-weight:500; cursor:pointer; white-space:nowrap; }
+.bh-seg button { flex:1 1 auto; min-width:0; min-height:32px; padding:0 4px; border:none; border-radius:7px; background:none; color:var(--text-muted); font:inherit; font-size:0.69rem; font-weight:500; cursor:pointer; white-space:nowrap; }
 .bh-seg button.on { background:rgba(230,184,74,0.16); color:var(--accent); }
 .bh-read .bs-row { animation:none; opacity:1; transform:none; }
 .bh-empty, .bh-missing { margin:0; font-size:0.7rem; line-height:1.35; color:var(--text-dim); }
 .bh-missing span { color:var(--text-muted); }
-.bh-read .mw-link { align-self:flex-start; max-width:100%; padding:6px 0 0; font-size:0.66rem; text-align:left; white-space:nowrap; }
+.bh-read .mw-link { align-self:flex-start; max-width:100%; padding:6px 0 0; font-size:0.74rem; text-align:left; white-space:nowrap; }
 .body-hero .mw-sets { margin-top:var(--s2); padding:var(--s2) var(--s1) var(--s1); }
-.body-hero .mw-credit { margin:4px 0 0; font-size:0.56rem; }
-.body-hero:not(:has(.body3d.live)) .mw-credit { display:none; }
 .bh-legend { display:flex; align-items:center; gap:4px; margin:var(--s2) var(--s1) 0; font-size:0.7rem; color:var(--text-muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .bh-legend .bl-step { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border:0; border-radius:999px; background:transparent; color:inherit; font:inherit; cursor:pointer; transition:background .2s var(--ease), color .2s var(--ease), opacity .2s var(--ease); }
 .bh-legend .bl-step i { width:10px; height:10px; border-radius:50%; background:var(--c); box-shadow:0 0 0 1px rgba(239,230,214,0.12); }
@@ -2579,3 +2573,150 @@ body:has(.rest-bar.show.has-tale) #workoutScreen .workout-body { padding-bottom:
 .remind-card { grid-template-columns:40px 1fr; margin-bottom:var(--s3); }
 .remind-actions { display:flex; flex-wrap:wrap; gap:var(--s2); margin-top:var(--s2); }
 .remind-actions .btn { padding:8px 16px; }
+
+/* Muscle rows that turn the figure (v4.3) */
+button.bs-row { align-items:center; width:calc(100% + 12px); min-height:40px; padding:2px 6px; margin:-2px -6px; border:0; border-radius:8px; background:none; color:var(--text-dim); font-family:inherit; text-align:left; cursor:pointer; transition:background .2s var(--ease), opacity .2s var(--ease); }
+button.bs-row.on { background:rgba(230,184,74,0.14); }
+button.bs-row.on strong, button.bs-row.on .bs-name { color:var(--accent); }
+.bh-read:has(.bs-row.on) .bs-row:not(.on) { opacity:0.55; }
+button.bs-row:disabled { cursor:default; }
+button.bs-more { align-self:flex-start; min-height:40px; margin:-4px 0; padding:0; border:0; background:none; font-family:inherit; font-size:0.68rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--text-dim); cursor:pointer; }
+.settings-credit { margin:4px 0 0; text-align:center; font-size:0.7rem; color:var(--text-muted); }
+.bh-read:has(button.bs-row) { gap:2px; }
+
+/* The week on Today reads as text, not as a system dropdown (v4.3) */
+.today-meta .week-select { -webkit-appearance:none; appearance:none; padding:8px 18px 8px 2px; margin:-8px 0; border:0; border-radius:8px; color:var(--text); font-size:inherit; cursor:pointer;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2b5a0' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 2px center / 13px; }
+.today-meta .week-select option { color:#f3ece0; background:#1c1815; }
+
+/* Workout mode: the next set to tick carries the gold (v4.3); later cards rest without fading out of reach */
+.wo-card.current .set-row:not(.done):not(.set-row:not(.done) ~ .set-row) .set-check { border-color:var(--accent); color:var(--accent); background:rgba(230,184,74,0.10); box-shadow:0 0 0 3px rgba(230,184,74,0.07); }
+
+/* One label and one number style (v4.3). Labels: 11px, semibold, 0.12em, muted (a colour set by meaning stays).
+   Numbers: light Inter at three sizes: 2.6rem for a page's headline, 2rem in tiles, 1.5rem in lists. */
+.focus-kicker, .ring-kicker, .rt-label, .saga-kicker, .ce-kicker, .quests-kicker, .today-tiles .quests-card:not([open]) .quests-kicker, .ov-kicker,
+.trophy-hero .th-sub, .wp-name, .stat-label, .zone-list-head, .program-specs span, .cardio-week-top span, .odyssey-sources span, .badge-tier, .auth-form .form-label, .line-fields .form-label, #habitsCard h3,
+#page-settings .day-label .day-name, .section-head h3, .danger-zone h3, button.bs-more { font-size:0.6875rem !important; font-weight:600; letter-spacing:0.12em; }
+.focus-kicker, .ring-kicker, .rt-label, #habitsCard h3, button.bs-more { color:var(--text-muted); }
+.ring-kicker strong { font-weight:600; }
+.sc-value { font-weight:300; }
+.ov-value strong, .stat-value { font-weight:300; font-size:2rem; line-height:1.1; letter-spacing:-0.03em; }
+.ov-hero .th-level strong { font-weight:300; }
+.odyssey-sources strong { font-weight:300; font-size:1.5rem; }
+.wp-name { letter-spacing:0.06em; }
+.th-level span { font-size:0.625rem; }
+.week-label { font-size:0.625rem; }
+
+/* Empty states speak in the app's voice: the mark, a serif line, one action */
+.empty-mark { width:64px; height:64px; margin:0 auto var(--s4); display:block; }
+.empty-state h3 { font-family:'Instrument Serif',serif; font-weight:400; font-size:1.6rem; line-height:1.15; }
+.empty-state.compact h3 { font-size:1.35rem; }
+.bw-row.empty, .bh-empty, .bd-empty, .guide-empty { border-bottom:0; font-family:'Instrument Serif',serif; font-size:1.1rem; line-height:1.3; letter-spacing:0; text-transform:none; color:var(--text-dim); }
+#habitsCard h3 { font-family:var(--font-ui); text-transform:uppercase; }
+.today-tiles .habits-card:not([open]) .habits-count { font-family:var(--font-ui); font-weight:300; font-size:1.5rem; line-height:1.1; letter-spacing:-0.02em; }
+#page-progress.is-empty #liftDays { display:none; }
+.topbar-left > div { min-width:0; }
+.topbar-actions { margin-left:var(--s3); }
+
+/* Workout card header: the name gets the room; the coach's line below says what the old badge repeated */
+.wo-name > span:first-child { min-width:0; flex:1; }
+/* Tiles side by side start on the same line */
+.today-tiles .quests-card:not([open]), .today-tiles .habits-card:not([open]), .today-tiles .cardio-entry { padding:var(--s4); }
+.today-tiles .quests-card:not([open]) > summary, .today-tiles .habits-card:not([open]) > summary { padding:0; }
+/* Summary: four stats that still fit with five-figure volumes */
+.sum-stats .sum-stat span { font-size:0.625rem; letter-spacing:0.08em; }
+.sum-stats .sum-stat strong { font-size:1.375rem; letter-spacing:-0.02em; }
+.sum-hero .th-level span, .ov-hero .th-level span { font-size:0.625rem; }
+/* Long French names ("Ischio-jambiers", "Habitudes du jour") fit without a cut or a wrap */
+:lang(fr) .bh-read .bs-name { letter-spacing:0.03em; }
+:lang(fr) #habitsCard h3 { letter-spacing:0.05em; white-space:nowrap; }
+
+/* Alive, first steps (v4.3) */
+/* Rest: the open ring of the mark draws itself beside the countdown */
+.rest-content { grid-template-columns:auto 1fr auto; grid-template-areas:"ring info time" "actions actions actions"; column-gap:var(--s3); align-items:center; }
+.rest-ring { grid-area:ring; width:46px; height:46px; overflow:visible; }
+.rest-ring path { fill:none; stroke-width:6.5; stroke-linecap:round; }
+.rr-track { stroke:rgba(240,232,216,0.12); }
+.rr-fill { stroke:url(#odyrGold); stroke-dasharray:calc(var(--arc, 0) * 1px) 200px; transition:stroke-dasharray 0.25s linear; }
+.rr-dot { transform-origin:50px 50px; transform:rotate(var(--turn, 0deg)); transition:transform 0.25s linear; }
+.rr-dot circle { fill:#f2d891; }
+.rest-bar.done .rest-ring { filter:drop-shadow(0 0 8px rgba(230,184,74,0.6)); }
+/* Workout: an ember under the header that warms set by set, and a breath of light from each tick */
+#workoutScreen { position:relative; }
+#workoutScreen::before { content:''; position:fixed; inset:0 0 auto 0; height:46vh; pointer-events:none; z-index:-1; opacity:var(--ember, 0);
+    background:radial-gradient(120% 100% at 50% 0%, rgba(230,150,60,0.20), rgba(217,178,95,0.06) 45%, transparent 72%); transition:opacity 1.4s ease; }
+.set-row.pop .set-check { position:relative; }
+.set-row.pop .set-check::after { content:''; position:absolute; inset:-14px; border-radius:50%; pointer-events:none; opacity:0;
+    background:radial-gradient(circle, rgba(242,198,92,0.55), rgba(230,150,60,0.18) 45%, transparent 70%); animation:emberOut 0.9s ease-out; }
+@keyframes emberOut { 0% { opacity:0.9; transform:scale(0.6); } 100% { opacity:0; transform:scale(1.5); } }
+/* Saga card: a horizon for the landmark and the hour */
+.saga-card { position:relative; overflow:hidden; isolation:isolate; }
+.horizon { position:absolute; inset:auto 0 0 0; width:100%; height:74%; z-index:-1; pointer-events:none;
+    -webkit-mask-image:linear-gradient(#000 35%, rgba(0,0,0,0.25)); mask-image:linear-gradient(#000 35%, rgba(0,0,0,0.25)); }
+.hz-far { fill:var(--hz-far); } .hz-near { fill:var(--hz-near); }
+.horizon[data-sky="dawn"] { --hz-far:rgba(201,143,102,0.10); --hz-near:rgba(201,143,102,0.07); }
+.horizon[data-sky="day"] { --hz-far:rgba(222,176,120,0.09); --hz-near:rgba(222,176,120,0.06); }
+.horizon[data-sky="dusk"] { --hz-far:rgba(201,143,102,0.09); --hz-near:rgba(201,143,102,0.06); }
+.horizon[data-sky="night"] { --hz-far:rgba(190,160,130,0.06); --hz-near:rgba(190,160,130,0.04); }
+.saga-card:has([data-sky="dawn"]) { background:radial-gradient(300px 130px at 15% 10%, rgba(230,160,90,0.17), transparent 72%), var(--raised); }
+.saga-card:has([data-sky="dusk"]) { background:radial-gradient(320px 130px at 85% 15%, rgba(214,128,76,0.15), transparent 72%), var(--raised); }
+.saga-card:has([data-sky="night"]) { background:radial-gradient(160px 90px at 82% 0%, rgba(239,230,214,0.09), transparent 70%), var(--raised); }
+@media (prefers-reduced-motion: reduce) {
+    @keyframes emberOut { from { opacity:0.6; } to { opacity:0; } }
+    .rr-fill, .rr-dot { transition:none; }
+}
+/* Program menu: folded cards with a line emblem; the open one tells the rest */
+.program-card[data-program] { padding:0; min-height:0; }
+.program-card[data-program]:hover { transform:none; }
+#forYouGrid, #moreProgramGrid, #cardioProgramGrid { align-items:start; }
+.program-head { display:grid; grid-template-columns:44px 1fr 18px; grid-template-areas:"emblem title chev" "emblem promise chev" "emblem tag chev"; column-gap:var(--s3); width:100%; padding:var(--s4); border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.program-head .program-top { display:contents; }
+.program-head .program-index { display:none; }
+.program-emblem { grid-area:emblem; align-self:start; width:40px; height:40px; margin-top:2px; fill:none; stroke:url(#odyrGold); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.program-head .program-title { grid-area:title; margin:0; font-size:1.75rem; line-height:1.05; letter-spacing:0.06em; }
+.program-head .program-promise { grid-area:promise; margin:2px 0 0; font-size:1.08rem; }
+.program-head .program-tag { grid-area:tag; justify-self:start; margin-top:8px; padding:0; border:0; }
+.program-head::after { content:''; grid-area:chev; align-self:start; justify-self:end; width:8px; height:8px; margin:9px 2px 0 0; border-right:1.6px solid var(--text-muted); border-bottom:1.6px solid var(--text-muted); transform:rotate(45deg); transition:transform 0.25s var(--ease); }
+.program-card.open .program-head::after { transform:translateY(4px) rotate(225deg); }
+.program-card[data-program] > .program-desc, .program-card[data-program] > .program-specs, .program-card[data-program] > .program-cta { display:none; margin:0 var(--s4) var(--s4); }
+.program-card[data-program].open > .program-desc { display:block; animation:taleIn 0.35s ease both; }
+.program-card[data-program].open > .program-specs { display:grid; animation:taleIn 0.35s ease both; }
+.program-card[data-program].open > .program-cta { display:flex; justify-content:center; width:calc(100% - 2 * var(--s4)); min-height:48px; border:0; border-radius:999px; background:var(--gold); color:#1b1408; font-family:var(--font-ui); cursor:pointer; animation:taleIn 0.35s ease both; }
+/* Progress rhythm: the level stands free, the strength line is the card, the four figures rest on hairlines */
+.ov-hero, .ov-hero:active { background:radial-gradient(60% 80% at 22% 50%, rgba(217,178,95,0.10), transparent 70%); box-shadow:none; border:0; }
+.ov-grid { gap:0; margin-top:var(--s4); }
+.ov-tile { background:none; box-shadow:none; border-radius:0; min-height:96px; padding:var(--s4) var(--s3); }
+.ov-tile:nth-child(even) { border-left:1px solid rgba(240,232,216,0.08); }
+.ov-tile:nth-child(n+3) { border-top:1px solid rgba(240,232,216,0.08); }
+/* Three depths on Today: the workout stands forward, the journey and rings sit on cards, the small tiles rest low */
+.focus-card { box-shadow:0 1px 0 rgba(255,244,220,0.07) inset, 0 24px 48px -24px rgba(0,0,0,0.85), 0 0 0 1px rgba(230,184,74,0.07); }
+.today-tiles .quests-card, .today-tiles .habits-card, .today-tiles .cardio-entry { background:rgba(240,232,216,0.025); box-shadow:inset 0 0 0 1px rgba(240,232,216,0.06); }
+.selector-note { text-wrap:balance; }
+/* Sheets are solid: nothing under them glows through */
+.modal:not(.journal-modal) { background:var(--raised), #1c1815; }
+.program-head:focus-visible { outline-offset:-3px; }
+/* Guided cardio: the mark around the countdown, filling the screen */
+#cardioBody { display:flex; flex-direction:column; justify-content:center; min-height:calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.cr-ring { position:relative; width:min(74vw, 300px); aspect-ratio:1; margin:var(--s4) auto; }
+.cr-ring svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.cr-ring path { fill:none; stroke-width:2.6; stroke-linecap:round; }
+.cr-ring .rr-fill { stroke:var(--zone); transition:none; }
+.cr-ring .rr-dot { transition:none; }
+.cr-ring .cr-clock { position:absolute; inset:0; display:grid; place-items:center; margin:0; font-size:min(5.6rem, 22vw); }
+.back-link.top { text-align:left; }
+.cardio-screen { padding-bottom:env(safe-area-inset-bottom); }
+/* Small buttons keep their look but get a finger-sized target (about 44px tall) */
+.btn-switch, .mw-link, .bl-step, .insight-close, .swap-btn, .wo-warmup-done, .sub-back, .recap-link, .diag-link, .link-btn, .bw-row button { position:relative; }
+.btn-switch::after, .mw-link::after, .bl-step::after, .insight-close::after, .swap-btn::after, .wo-warmup-done::after, .sub-back::after, .recap-link::after, .diag-link::after, .link-btn::after, .bw-row button::after { content:''; position:absolute; inset:-9px -4px; }
+.mw-link::after, .diag-link::after, .recap-link::after { inset:-12px -6px; }
+.bw-row:not(.empty) { min-height:44px; }
+.bw-row button::after { inset:-12px -15px; }   /* stays inside its own 44px row: a tap must never delete a neighbour */
+.bh-read .mw-link { padding:11px 0 3px; }
+.bh-read .mw-link::after { inset:0 -6px -14px; }
+.habits-goal .link-btn::after { inset:-9px -4px -3px; }
+.btn-switch::after, .insight-close::after { inset:-8px; }
+/* What's next during rest: two lines rather than a cut */
+.rest-next { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.3; }
+.journal-page.sealed .jp-text small { white-space:normal; }
+/* One-time tips sit above the rest bar, taller with a fireside line (the older rule lost to #workoutScreen's) */
+body:has(#workoutScreen.active):has(.rest-bar.show.has-tale) .coach-tip { bottom:calc(env(safe-area-inset-bottom) + 232px); }

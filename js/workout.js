@@ -169,7 +169,7 @@ function renderWorkout() {
                 <div class="wo-head" onclick="toggleDoneCard('${exId}', event)">
                     <div class="wo-name">
                         <span>${escapeHtml(exerciseDisplayName(ex, w.week))}</span>
-                        <span class="wo-name-side">${progressionBadge(progression)}<button class="swap-btn" onclick="event.stopPropagation(); openGuide('${exId}', true)">Form</button><button class="swap-btn" onclick="openSwap('${exId}')">Swap</button></span>
+                        <span class="wo-name-side"><button class="swap-btn" onclick="event.stopPropagation(); openGuide('${exId}', true)">Form</button><button class="swap-btn" onclick="openSwap('${exId}')">Swap</button></span>
                     </div>
                     ${ex.swappedFrom ? `<div class="wo-sub swapped">Swapped in for ${escapeHtml(ex.swappedFrom)} today</div>` : ''}
                     <div class="wo-sub">${escapeHtml(prescriptionText(ex))}${p.restText ? ` · ${escapeHtml(p.restText)} rest` : ''}</div>
@@ -210,6 +210,9 @@ function updateWorkoutFocus() {
             ? `${done.length} sets · ${isRepsBased(ex) ? `best ${top} ${repWord(ex)}` : `top ${formatNum(top)} ${setWeightUnit(ex)}`}`
             : '';
     });
+    // Gold marks the next action: the next set's tick while there is one (CSS), Finish once every set is ticked
+    const finish = document.getElementById('woFinish');
+    if (finish) finish.classList.toggle('btn-primary', current === null && Object.keys(activeWorkout.rows).length > 0);
     return current;
 }
 
@@ -529,6 +532,8 @@ function updateWorkoutClock() {
     const total = Object.values(activeWorkout.rows).flat().length;
     document.getElementById('workoutSub').textContent = `${clock} · ${done}/${total} sets`;
     document.getElementById('workoutProgress').style.width = `${total ? (done / total) * 100 : 0}%`;
+    // The room warms a little with every set
+    document.getElementById('workoutScreen').style.setProperty('--ember', total ? (done / total).toFixed(3) : '0');
 }
 setInterval(updateWorkoutClock, 1000);
 
@@ -675,7 +680,11 @@ function stopRest() {
 function tickRest() {
     const remaining = Math.max(0, Math.ceil((rest.endAt - Date.now()) / 1000));
     document.getElementById('restTime').textContent = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
-    document.getElementById('restFill').style.width = `${(remaining / rest.total) * 100}%`;
+    // The Odyr mark draws itself as the rest passes (its arc spans 333.5°) and is whole when it's time to lift
+    const passed = Math.min(1, Math.max(0, 1 - (rest.endAt - Date.now()) / (rest.total * 1000)));
+    const ring = document.getElementById('restRing');
+    ring.style.setProperty('--arc', (passed * 100).toFixed(2));
+    ring.style.setProperty('--turn', `${(-333.5 * passed).toFixed(2)}deg`);
     if (remaining > 0 && remaining <= 3 && rest.lastTick !== remaining && document.visibilityState === 'visible') {
         rest.lastTick = remaining;
         playSound('tick');

@@ -271,7 +271,7 @@ function renderProgressDetail(withLog = true) {
     if (withLog) renderLiftLog();
 }
 
-const CHART_TICKS = { color: '#7f725f', font: { family: 'Inter', size: 10 } };
+const CHART_TICKS = { color: '#9c8d76', font: { family: 'Inter', size: 10 } };
 const CHART_GRID = { color: 'rgba(61,52,44,0.6)' };
 
 // The lift's strength over time: one point per workout, by date, across every cycle
@@ -425,7 +425,7 @@ function renderBodyweight() {
                 <span>${escapeHtml(kgToDisplay(e.kg))} ${unit}</span>
                 <button onclick="deleteBodyweight('${escapeHtml(e.date)}')" aria-label="Delete entry">${CLOSE_ICON}</button>
             </div>`).join('')
-        : '<div class="bw-row">No weigh-ins yet. Log one to track bodyweight over time.</div>';
+        : '<div class="bw-row empty">Your first weigh-in starts the line.</div>';
 
     if (bwChart) {
         bwChart.destroy();

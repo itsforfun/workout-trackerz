@@ -213,7 +213,7 @@ function renderCrew() {
                     </div>` : `
                     <div class="crew-actions">
                         <button class="btn" onclick="crewForm = 'join'; renderCrew()">Join with a code</button>
-                        <button class="btn btn-primary" onclick="crewForm = 'create'; renderCrew()">Start a crew</button>
+                        <button class="btn" onclick="crewForm = 'create'; renderCrew()">Start a crew</button>
                     </div>`}
             </div>`;
         return;

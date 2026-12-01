@@ -1,7 +1,7 @@
 // ── Turning 3D body, on Today since v2.4 (v1.93) ──
 // models/body.glb (male) and models/body-female.glb are a matched pair built by tools/build-body-pair.py with
 // MakeHuman/MPFB (CC0): one mesh per Odyr muscle group ('g_ch' …) and 'rest' for the skin outside them, with smooth
-// normals included. ('bone' is still styled if a model has one.) Three.js and the model load
+// normals and a shade per point included (v4.3). Three.js and the model load
 // only when Today shows the card; the flat body map stays underneath as the fallback (no WebGL, offline
 // before the first load, or an error). It turns slowly, can be dragged, pauses off screen, and stands still
 // under Reduce Motion. Tapping a muscle opens its exercises.
@@ -22,7 +22,7 @@ function loadScriptOnce(src) {
         const s = document.createElement('script');
         s.src = src;
         s.onload = resolve;
-        s.onerror = () => reject(new Error(`Could not load ${src}`));
+        s.onerror = () => { s.remove(); reject(new Error(`Could not load ${src}`)); };   // removed so the next try really retries
         document.head.appendChild(s);
     });
 }
@@ -48,17 +48,46 @@ function loadBodyModel(figure = bodyFigure()) {
     return bodyModelLoading[figure];
 }
 
+// Asked once: every probe opens a graphics context, and browsers drop the oldest one (the figure's) past a limit
+let webglAnswer = null;
 function webglAvailable() {
+    if (webglAnswer !== null) return webglAnswer;
     try {
-        const c = document.createElement('canvas');
-        return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
-    } catch (e) { return false; }
+        const gl = window.WebGLRenderingContext && (c => c.getContext('webgl2') || c.getContext('webgl'))(document.createElement('canvas'));
+        webglAnswer = !!gl;
+        const ext = gl && gl.getExtension('WEBGL_lose_context');
+        if (ext) ext.loseContext();
+    } catch (e) { webglAnswer = false; }
+    return webglAnswer;
 }
 
-// One colour per step (BODY_COLORS in anatomy.js). Each muscle also glows softly in its own colour, so the side
-// turned away from the light still reads as its step; only Full muscles get the extra gold shine.
-function body3dColor(step) {
-    return new THREE.Color(BODY_COLORS[step] || BODY_COLORS[0]);
+// Cast metal (v4.3): untrained near-black bronze → brown → copper → gold, matching the legend's order and easy to tell
+// apart in greyscale (copper is kept darker and less shiny than gold). [colour, metalness, roughness, reflections]
+const BODY_METALS = [
+    [0x1c1510, 0.5, 0.52, 1.05],
+    [0x563421, 0.5, 0.58, 0.8],
+    [0xa65c2a, 0.62, 0.48, 0.98],
+    [0xffa31c, 0.74, 0.38, 1.15],
+];
+const BODY_SKIN = [0x0e0b08, 0.45, 0.58, 0.9];
+
+function castMetal(material, [color, metalness, roughness, reflections]) {
+    material.color.setHex(color);
+    material.metalness = metalness;
+    material.roughness = roughness;
+    material.envMapIntensity = reflections;
+}
+
+// The angle that shows each muscle best (0 = front, π = back)
+const BODY_ANGLES = { ch: 0, sh: 0.5, bi: 0.35, tr: 2.5, fa: 0.4, ab: 0, ob: 0.6, tp: Math.PI, ub: Math.PI, lb: Math.PI,
+    gl: 2.8, qd: 0.15, hm: 2.9, ad: 0.1, cf: 2.8 };
+
+// Turn to a muscle and hold there (null: back to turning slowly)
+function aimBody3d(group) {
+    if (!body3d || body3d.focused === group) return;
+    body3d.focused = group;
+    body3d.aim = group ? BODY_ANGLES[group] : null;
+    body3d.dirty = true;
 }
 
 function paintBody3d(weights) {
@@ -66,32 +95,59 @@ function paintBody3d(weights) {
     body3d.weights = weights;
     Object.entries(body3d.meshes).forEach(([group, mesh]) => {
         const step = weights[group] || 0;
-        const color = body3dColor(step);
-        mesh.material.color.copy(color);
-        // A little glow keeps each step readable on the shaded side; gold gets a soft sheen instead of a flat glow
-        mesh.material.emissive.copy(color).multiplyScalar([0, 0.12, 0.04, 0.22][step]);
-        mesh.material.metalness = step === 3 ? 0.12 : 0.08;
-        mesh.material.roughness = step === 3 ? 0.45 : 0.6;
+        castMetal(mesh.material, BODY_METALS[step]);
         mesh.userData.weight = step;
     });
     body3d.dirty = true;
 }
 
+// A small studio for the metal to reflect: a dark room, one big warm softbox, thin ivory strips, a bronze floor
+function studioReflections(renderer) {
+    const room = new THREE.Scene();
+    room.background = new THREE.Color(0x060504);
+    const panel = (w, h, x, y, z, color, power) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+            new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+        m.position.set(x, y, z);
+        m.lookAt(0, 0, 0);
+        room.add(m);
+    };
+    panel(4, 5, -5, 4, 4, 0xffdfae, 7);
+    panel(0.7, 7, 5, 1, 2, 0xfff3df, 9);
+    panel(1.2, 7, -4.5, 1, -5, 0xffe8c4, 10);
+    panel(1.2, 7, 5, 2, -4.5, 0xffe8c4, 10);
+    panel(8, 8, 0, -5, 0, 0x6b4a2a, 0.7);
+    const maker = new THREE.PMREMGenerator(renderer);
+    const target = maker.fromScene(room, 0.05);
+    maker.dispose();
+    room.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+    return target;
+}
+
+let body3dDrops = 0;         // quick drops in a row (within a minute, on screen): after two, the flat map stays
 let body3dMounting = null;   // the load in progress, so repeated renders never build two canvases
 
 async function mountBody3d(el, weights) {
-    if (!el || !webglAvailable()) return;
+    if (!el) return;
     if (body3d && body3d.el === el) { paintBody3d(weights); return; }
     if (body3dMounting && body3dMounting.el === el) { body3dMounting.weights = weights; return; }
+    if (body3dDrops >= 2 || !webglAvailable()) return;
     unmountBody3d();
     const job = body3dMounting = { el, weights };
+    let building = false;   // a failed download is not a 3D problem: it may work next time
     try {
         await loadThree();
         const gltf = await loadBodyModel();
         if (body3dMounting !== job || !el.isConnected) return;
+        building = true;
         buildBody3d(el, gltf.scene.clone(true), job.weights);
     } catch (e) {
         console.warn('3D body unavailable, keeping the flat map', e);
+        // Nothing half-built stays behind
+        if (body3d) unmountBody3d();
+        el.querySelectorAll('.b3-canvas').forEach(c => c.remove());
+        el.classList.remove('live');
+        if (building) body3dDrops++;
     } finally {
         if (body3dMounting === job) body3dMounting = null;
     }
@@ -107,31 +163,24 @@ function buildBody3d(el, model, weights) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
+    const camera = new THREE.PerspectiveCamera(26.6, 1, 0.1, 20);
     camera.position.set(0, 0.92, 4.1);
-    camera.lookAt(0, 0.86, 0);
-    // Studio light (v3.3): warm key upper left, a weak fill from the right, and two ivory rim lights from behind
-    // so the figure's outline separates from the dark page even where nothing is trained yet
-    scene.add(new THREE.HemisphereLight(0xfff1d6, 0x1a1410, 0.45));
-    const key = new THREE.DirectionalLight(0xffe2a8, 0.72);
-    key.position.set(-1.5, 2.5, 2.5);
+    camera.lookAt(0, 0.84, 0);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.98;
+    const studio = studioReflections(renderer);
+    scene.environment = studio.texture;
+    const key = new THREE.DirectionalLight(0xffe2b0, 0.7);
+    key.position.set(-2, 3, 3);
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xf3d9b0, 0.25);
-    fill.position.set(2.2, 1.0, 2.0);
-    scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xf0e0c0, 1.6);
-    rim.position.set(1.6, 2.2, -2.4);
-    scene.add(rim);
-    const rim2 = new THREE.DirectionalLight(0xf0e0c0, 0.9);
-    rim2.position.set(-1.8, 1.4, -2.2);
-    scene.add(rim2);
 
     // Gold HUD base: two thin rings under the feet
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xe6b84a, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.43, 96), ringMat);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xe6b84a, transparent: true, opacity: 0.35, side: THREE.DoubleSide, toneMapped: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.37, 0.38, 96), ringMat);
     ring.rotation.x = -Math.PI / 2;
     scene.add(ring);
-    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.505, 96, 1, 0, Math.PI * 1.6), ringMat.clone());
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.43, 0.435, 96, 1, 0, Math.PI * 1.6), ringMat.clone());
     ring2.material.opacity = 0.2;
     ring2.rotation.x = -Math.PI / 2;
     scene.add(ring2);
@@ -144,20 +193,28 @@ function buildBody3d(el, model, weights) {
         if (!obj.isMesh) return;
         if (!obj.geometry.attributes.normal) obj.geometry.computeVertexNormals();   // both figures ship smooth normals
         const name = obj.name || (obj.parent && obj.parent.name) || '';
-        if (name === 'bone') {
-            obj.material = new THREE.MeshStandardMaterial({ color: 0xefe6d6, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false });
-            obj.renderOrder = 2;
-        } else if (name === 'rest') {
-            obj.material = new THREE.MeshStandardMaterial({ color: 0x2f2823, roughness: 0.7 });
-        } else if (name.startsWith('g_')) {
-            obj.material = new THREE.MeshStandardMaterial({ color: 0x2e2621, roughness: 0.62, metalness: 0.12, emissive: 0x000000 });
+        // The model carries a shade per point (dark lines between muscles and their heads)
+        obj.material = new THREE.MeshStandardMaterial({ vertexColors: !!obj.geometry.attributes.color });
+        castMetal(obj.material, name.startsWith('g_') ? BODY_METALS[0] : BODY_SKIN);
+        if (name.startsWith('g_')) {
             obj.userData.group = name.slice(2);
             meshes[name.slice(2)] = obj;
         }
     });
 
-    body3d = { el, renderer, scene, camera, root, meshes, ring2, angle: 0.5, spin: 0, dirty: true, visible: true, last: 0 };
+    body3d = { el, born: Date.now(), renderer, scene, camera, root, meshes, ring2, studio, angle: 0.5, aim: null, focused: null, dirty: true, visible: true, last: 0 };
     paintBody3d(weights);
+    aimBody3d(typeof bodyMuscle === 'undefined' ? null : bodyMuscle);
+    // The phone dropped its 3D graphics (memory, long time in the background): the flat map instead of an empty box
+    body3d.onLost = e => {
+        e.preventDefault();
+        // In the background, or after a good minute, a drop is normal phone housekeeping: just come back later
+        const quick = !document.hidden && Date.now() - body3d.born < 60000;
+        body3dDrops = quick ? body3dDrops + 1 : 0;
+        unmountBody3d();
+        if (!document.hidden) setTimeout(bringBackBody3d, 2500);
+    };
+    canvas.addEventListener('webglcontextlost', body3d.onLost);
     el.classList.add('live');
     resizeBody3d();
 
@@ -171,8 +228,9 @@ function buildBody3d(el, model, weights) {
         if (!down) return;
         const dx = e.clientX - down.x;
         if (Math.abs(dx) > 6) down.moved = true;
+        if (!down.moved) return;   // a wobbly tap is not a drag
         body3d.angle = down.angle + dx * 0.012;
-        body3d.spin = 0;
+        body3d.aim = null;
         body3d.dirty = true;
     });
     canvas.addEventListener('pointerup', e => {
@@ -197,6 +255,14 @@ function buildBody3d(el, model, weights) {
     body3d.frame = requestAnimationFrame(tickBody3d);
 }
 
+// After a drop, or on coming back to the app: the figure returns if Today is showing
+function bringBackBody3d() {
+    if (document.hidden || body3d || !window.THREE) return;
+    const card = document.querySelector('#todayMuscles .body3d');
+    if (card && card.offsetParent !== null) renderTodayBody();
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(bringBackBody3d, 300); });
+
 function resizeBody3d() {
     if (!body3d) return;
     const stage = body3d.el.querySelector('.b3-stage');
@@ -220,7 +286,15 @@ function tickBody3d(now) {
     body3d.last = now;
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const resting = body3d.held && Date.now() - body3d.held < 2500;   // a moment's pause after a drag
-    if (!still && !resting) {
+    if (body3d.aim !== null && Number.isFinite(body3d.aim)) {
+        // the short way round to the muscle, easing in
+        const turn = Math.PI * 2;
+        const diff = ((body3d.aim - body3d.angle + Math.PI) % turn + turn) % turn - Math.PI;
+        if (Math.abs(diff) > 0.004) {
+            body3d.angle += still ? diff : diff * Math.min(1, dt * 5);
+            body3d.dirty = true;
+        }
+    } else if (!still && !resting && !body3d.focused) {
         body3d.angle += dt * 0.45;   // a full turn every ~14 s
         body3d.ring2.rotation.z -= dt * 0.25;
         body3d.dirty = true;
@@ -253,6 +327,10 @@ function unmountBody3d() {
     body3d.el.classList.remove('live');
     window.removeEventListener('resize', body3d.onResize);
     body3d.scene.traverse(obj => { if (obj.isMesh && obj.material && obj.material.dispose) obj.material.dispose(); });
+    body3d.scene.traverse(obj => { if (obj.isMesh && obj.geometry) obj.geometry.dispose(); });   // uploaded again next time
+    if (body3d.studio) body3d.studio.dispose();
+    canvas.removeEventListener('webglcontextlost', body3d.onLost);
     body3d.renderer.dispose();
+    body3d.renderer.forceContextLoss();   // free the phone's 3D memory now, not whenever
     body3d = null;
 }

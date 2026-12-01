@@ -131,7 +131,7 @@ function renderQuests() {
     el.innerHTML = `
         <details class="quests-card" ${questsOpen ? 'open' : ''} ontoggle="questsOpen = this.open">
             <summary class="quests-head">
-                <span class="quests-kicker">This week’s quests</span>
+                <span class="quests-kicker">Quests</span>
                 <span class="quests-dots">${dots}</span>
                 <span class="quests-left">${doneCount === week.list.length ? 'All done' : `${doneCount} of ${week.list.length} · ${daysLeft === 1 ? 'Last day' : `${daysLeft} days left`}`}</span>
             </summary>

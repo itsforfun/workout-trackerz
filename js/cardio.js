@@ -133,7 +133,7 @@ function renderCardioDay(prog, week, nextDay) {
     btn.innerHTML = active
         ? `${PLAY_ICON} Resume ${escapeHtml(prog.days[active.day])} session`
         : `${PLAY_ICON} ${todayDay === nextDay ? 'Start session' : `Start ${escapeHtml(prog.days[todayDay])} instead`}`;
-    btn.classList.toggle('secondary', !active && todayDay !== nextDay);
+    btn.classList.remove('secondary');
 }
 
 // ── Guided session: blocks, countdown, beeps between blocks, screen kept awake ──
@@ -232,15 +232,24 @@ function renderCardioRun(pos) {
     document.getElementById('cardioProgress').style.width = `${Math.min(100, (pos.elapsed / pos.total) * 100)}%`;
     const zone = CARDIO_ZONES.find(z => z.zone === b.zone);
     const body = document.getElementById('cardioBody');
+    // The mark draws itself over the block and is whole when the next one starts
+    const arc = Math.min(100, Math.max(0, 100 * (1 - Math.ceil(pos.left) / b.sec))).toFixed(2);
     const html = `
         <div class="cr-stage" style="--zone:${zone ? zone.color : 'var(--accent)'}">
             <div class="cr-kicker">Block ${pos.index + 1} of ${cardioRun.blocks.length}</div>
             <div class="cr-label">${escapeHtml(b.label)}</div>
             <div class="cr-zone">Zone ${b.zone} · ${escapeHtml(zoneBpm(b.zone))}</div>
-            <div class="cr-clock">${clock(pos.left)}</div>
+            <div class="cr-ring">
+                <svg viewBox="0 0 74 74" aria-hidden="true" style="--arc:${arc};--turn:${(-3.335 * arc).toFixed(2)}deg"><g transform="translate(-13 -13)">
+                    <path class="rr-track" d="M68.6 21.6 A34 34 0 1 0 78.6 32.8"/>
+                    <path class="rr-fill" d="M68.6 21.6 A34 34 0 1 0 78.6 32.8" pathLength="100"/>
+                    <g class="rr-dot"><circle cx="68.6" cy="21.6" r="2.6"/></g></g>
+                </svg>
+                <div class="cr-clock">${clock(pos.left)}</div>
+            </div>
             <div class="cr-talk">${zone ? escapeHtml(zone.talk) : ''}</div>
         </div>
-        ${next ? `<div class="cr-next">Next: <strong>${escapeHtml(next.label)}</strong> · ${clock(next.sec)} · Zone ${next.zone}</div>` : '<div class="cr-next">Last block</div>'}
+        ${next ? `<div class="cr-next">Next: <strong>${escapeHtml(next.label)}</strong> · ${clock(next.sec)}${next.label === `Zone ${next.zone}` ? '' : ` · Zone ${next.zone}`}</div>` : '<div class="cr-next">Last block</div>'}
         <div class="cr-controls">
             <button class="btn" onclick="skipCardioBlock()">Skip block</button>
             <button class="btn btn-primary" onclick="toggleCardioPause()">${cardioRun.pausedAt ? 'Resume' : 'Pause'}</button>
