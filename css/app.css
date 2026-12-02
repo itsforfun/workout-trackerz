@@ -2720,3 +2720,6 @@ button.bs-more { align-self:flex-start; min-height:40px; margin:-4px 0; padding:
 .journal-page.sealed .jp-text small { white-space:normal; }
 /* One-time tips sit above the rest bar, taller with a fireside line (the older rule lost to #workoutScreen's) */
 body:has(#workoutScreen.active):has(.rest-bar.show.has-tale) .coach-tip { bottom:calc(env(safe-area-inset-bottom) + 232px); }
+/* Guest in a browser tab: the one card on Today that says something is at stake */
+.guest-card.at-risk { box-shadow:var(--lift), inset 0 0 0 1px rgba(230,184,74,0.35); }
+.guest-count { display:block; margin-top:2px; font-size:0.75rem; color:var(--accent); }

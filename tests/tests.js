@@ -2621,6 +2621,25 @@
         switchTab('today');
     });
 
+    await check('A guest in a browser tab is told their training can be lost; in the Home Screen app the card stays calm', () => {
+        const savedUser = currentUser, mm = window.matchMedia;
+        try {
+            currentUser = { ...(currentUser || {}), id: currentUser ? currentUser.id : 'guest-test', is_anonymous: true, email: null };
+            window.matchMedia = q => ({ matches: false, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+            renderGuestCard();
+            const card = document.querySelector('#guestCard .guest-card');
+            assert(card && card.classList.contains('at-risk'), 'no warning in a browser tab');
+            assert(/workouts? so far/.test(document.querySelector('#guestCard .guest-count').textContent), 'no workout count');
+            window.matchMedia = q => ({ matches: /standalone/.test(q), media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+            renderGuestCard();
+            assert(!document.querySelector('#guestCard .at-risk') && document.querySelector('#guestCard .guest-card'), 'the Home Screen app should keep the calm card');
+        } finally {
+            window.matchMedia = mm;
+            currentUser = savedUser;
+            renderGuestCard();
+        }
+    });
+
     await check('Labels share one style, and big numbers one typeface', () => {
         activeWorkout = null;
         showScreen('app');

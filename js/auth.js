@@ -214,12 +214,21 @@ function renderGuestCard() {
         el.innerHTML = '';
         return;
     }
+    // In a browser tab a guest lives only in this browser's storage, and Safari clears a site's storage after
+    // about 7 days without a visit: the guest login (and the way back to the training) would be gone.
+    // The Home Screen app is exempt, so it keeps the calm text.
+    const workouts = allWorkoutDates().length;
+    const atRisk = !isStandalone();
     el.innerHTML = `
-        <div class="install-card guest-card">
+        <div class="install-card guest-card${atRisk ? ' at-risk' : ''}">
             <svg class="install-mark" aria-hidden="true"><use href="#odyrMark"/></svg>
             <div class="install-text">
-                <strong>Save your progress</strong>
-                <span>Add an email so your workouts are safe and you can log in from any device.</span>
+                <strong>${atRisk ? 'Your training isn’t saved yet' : 'Save your progress'}</strong>
+                <span>${atRisk
+                    ? (isIOS() ? 'Safari forgets guests after about a week away. Add an email and every workout stays yours.'
+                        : 'This browser can forget a guest. Add an email and every workout stays yours.')
+                    : 'Add an email so your workouts are safe and you can log in from any device.'}</span>
+                ${atRisk ? `<span class="guest-count">${workouts === 1 ? '1 workout so far' : `${workouts} workouts so far`}</span>` : ''}
                 <button class="btn btn-primary install-btn" onclick="openGuestSave()">Save it</button>
             </div>
         </div>`;
