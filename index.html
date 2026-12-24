@@ -507,14 +507,11 @@
             <div class="hero">
                 <h1>SETTINGS</h1>
             </div>
-            <div class="pro-card settings-pro" data-pro-card></div>
-
-            <!-- Body Metrics Section -->
-            <div style="max-width:600px; margin:0 auto;">
-                <div class="day-label" style="margin-bottom:24px;">
-                                        <span class="day-name" style="font-size:1.3rem;">Body Metrics</span>
-                </div>
-
+            <!-- Settings as five rows (v4.9): each opens in place, one at a time -->
+            <div class="st-rows">
+                <details class="st-row" name="settings" id="setRow_you">
+                    <summary><span class="sr-text"><strong>You</strong><small id="setSub_you"></small></span><svg class="sr-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+                    <div class="sr-body">
                 <div class="auth-error" id="settingsError" style="margin-bottom:20px;"></div>
 
                 <form id="settingsProfileForm" class="line-fields" onsubmit="handleSettingsUpdate(event)">
@@ -602,22 +599,11 @@
                 <div class="profile-info" id="cycleInfo"></div>
                 <button class="btn" onclick="startNewCycle()" style="width:100%;">Start a new 12-week cycle</button>
 
-                <!-- Account Section -->
-                <div class="day-label" style="margin-bottom:24px; margin-top:48px;">
-                                        <span class="day-name" style="font-size:1.3rem;">Account</span>
-                </div>
-
-                <div class="profile-info" id="accountInfo">
-                    <strong>Email:</strong> <span id="userEmail">—</span><br>
-                    <strong>Account created:</strong> <span id="userCreated">—</span>
-                </div>
-
-                <div class="settings-actions">
-                    <button class="btn btn-primary" id="guestSaveBtn" onclick="openGuestSave()" hidden>Save your progress</button>
-                    <button class="btn" id="resetPasswordBtn" onclick="handlePasswordReset()">Reset password</button>
-                    <button class="btn" onclick="handleLogout()">Log out</button>
-                </div>
-
+                    </div>
+                </details>
+                <details class="st-row" name="settings" id="setRow_alerts">
+                    <summary><span class="sr-text"><strong>Reminders</strong><small id="setSub_alerts"></small></span><svg class="sr-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+                    <div class="sr-body">
                 <!-- Rest alerts -->
                 <div class="day-label" style="margin-bottom:24px; margin-top:48px;">
                     <span class="day-name" style="font-size:1.3rem;">Rest Alerts</span>
@@ -631,10 +617,12 @@
                 </div>
                 <div id="nudgeSettings"></div>
 
-                <!-- Experience -->
-                <div class="day-label" style="margin-bottom:24px; margin-top:48px;">
-                    <span class="day-name" style="font-size:1.3rem;">Experience</span>
-                </div>
+                    </div>
+                </details>
+                <details class="st-row" name="settings" id="setRow_exp">
+                    <summary><span class="sr-text"><strong>Experience</strong><small id="setSub_exp"></small></span><svg class="sr-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+                    <div class="sr-body">
+
                 <label class="toggle-row">
                     <span><strong>Opening quote</strong><small>A new motivational line each time you open the app</small></span>
                     <input type="checkbox" class="toggle" id="splashToggle" onchange="setSplash(this.checked)">
@@ -673,17 +661,22 @@
                     <small class="form-hint">The body on Today and in the exercise guides</small>
                 </div>
 
-                <!-- Help -->
-                <div class="day-label" style="margin-bottom:24px; margin-top:48px;">
-                    <span class="day-name" style="font-size:1.3rem;">Help</span>
+                    </div>
+                </details>
+                <details class="st-row" name="settings" id="setRow_account">
+                    <summary><span class="sr-text"><strong>Account &amp; data</strong><small id="setSub_account"></small></span><svg class="sr-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+                    <div class="sr-body">
+
+
+                <div class="profile-info" id="accountInfo">
+                    <strong>Email:</strong> <span id="userEmail">—</span><br>
+                    <strong>Account created:</strong> <span id="userCreated">—</span>
                 </div>
+
                 <div class="settings-actions">
-                    <button class="btn" onclick="openScience()">How the coach works</button>
-                    <button class="btn" onclick="showPrologue(() => { showScreen('app'); switchTab('settings'); })">The story of Odyr</button>
-                    <button class="btn" onclick="startTour(true)">Replay the walkthrough</button>
-                    <button class="btn" onclick="resetTips()">Show tips again</button>
-                    <button class="btn" onclick="openRecap()">Last week's recap</button>
-                    <a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+                    <button class="btn btn-primary" id="guestSaveBtn" onclick="openGuestSave()" hidden>Save your progress</button>
+                    <button class="btn" id="resetPasswordBtn" onclick="handlePasswordReset()">Reset password</button>
+                    <button class="btn" onclick="handleLogout()">Log out</button>
                 </div>
 
                 <!-- Backup -->
@@ -707,6 +700,24 @@
                         Delete my account
                     </button>
                 </div>
+                    </div>
+                </details>
+                <details class="st-row" name="settings" id="setRow_help">
+                    <summary><span class="sr-text"><strong>Help</strong><small id="setSub_help"></small></span><svg class="sr-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></summary>
+                    <div class="sr-body">
+
+                <div class="settings-actions">
+                    <button class="btn" onclick="openScience()">How the coach works</button>
+                    <button class="btn" onclick="showPrologue(() => { showScreen('app'); switchTab('settings'); })">The story of Odyr</button>
+                    <button class="btn" onclick="startTour(true)">Replay the walkthrough</button>
+                    <button class="btn" onclick="resetTips()">Show tips again</button>
+                    <button class="btn" onclick="openRecap()">Last week's recap</button>
+                    <a class="btn" href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+                </div>
+
+                    </div>
+                </details>
+                <div class="pro-card settings-pro" data-pro-card></div>
                 <p class="app-version" id="appVersion"></p>
                 <p class="settings-credit">3D figure: MakeHuman (CC0)</p>
                 <button class="pro-link diag-link" onclick="openDiagnostics()">Check this phone</button>

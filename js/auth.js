@@ -522,6 +522,20 @@ function loadSettingsForm() {
     renderCycleInfo();
     renderPushStatus();
     document.getElementById('appVersion').textContent = `Version ${APP_VERSION}`;
+    renderSettingsRows();
+}
+
+// Settings as five rows (v4.9): each row says in one line what's set inside it
+function renderSettingsRows() {
+    const put = (key, text) => { const el = document.getElementById('setSub_' + key); if (el) el.textContent = text; };
+    if (!userProfile) return;
+    const weight = userProfile.weight ? `${kgToDisplay(userProfile.weight)} ${usesLb() ? 'lb' : 'kg'}` : '';
+    put('you', [tr(GOAL_NAMES[userGoal()]), weight].filter(Boolean).join(' · '));
+    put('alerts', tr(typeof restAlertsOn === 'function' && restAlertsOn() && pushSupported() && Notification.permission === 'granted' ? 'On' : 'Off'));
+    const lang = LANGUAGES[storedLang()] || LANGUAGES[LANG] || 'English';
+    put('exp', `${lang} · ${tr(soundsOn() ? 'Sounds on' : 'Sounds off')}`);
+    put('account', currentUser && !isGuest() ? currentUser.email : tr('Guest, no email yet'));
+    put('help', tr('The coach, the story, privacy'));
 }
 
 function updateStandardsDisplay() {

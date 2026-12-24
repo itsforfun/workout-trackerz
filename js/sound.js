@@ -21,6 +21,7 @@ function soundsOn() {
 function setSounds(on) {
     haptic();
     try { localStorage.setItem('odyr_sound_off', on ? '0' : '1'); } catch (e) { /* private mode */ }
+    if (typeof renderSettingsRows === 'function') renderSettingsRows();
     if (on) {
         unlockAudio();
         playSound('tick');

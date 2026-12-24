@@ -873,3 +873,7 @@ reference/debug-screenshots/  ← Supabase key page, "Script error" console, Git
 - The four figures (Streak, Records, Strength tier, Score) show a line under the number only when it carries news: "+N this week" on Records, "Log a lift to get ranked" on Strength tier.
 - The Odyr Pro waitlist card is only in Settings now.
 
+## 103. Calmer Settings (v4.9, 2026-12-24) — supersedes the section layout in sections 7 and 28
+- Owner: "make Settings calmer too". Settings is now five rows (`<details class="st-row" name="settings">`, ids `setRow_you|alerts|exp|account|help`), one open at a time, each with a one-line summary (`#setSub_<key>`, filled by `renderSettingsRows()` in js/auth.js; called from `loadSettingsForm`, `renderPushStatus` and `setSounds`): You (goal · weight: body data, bodyweight log, training cycle), Reminders (On/Off: rest alerts + reminders), Experience (language · sounds), Account & data (email: account, backup, danger zone), Help (coach, story, privacy). The Pro waitlist card, version, credit and "Check this phone" sit under the rows.
+- Every element keeps its id, so render functions are unchanged. New settings go inside one of the five rows, never as a new section on the page. Don't use the class `set-row` for anything else here: workout mode already uses it (a grid). Closed `<details>` content still reports `offsetWidth` in Chrome; tests use `checkVisibility()`.
+

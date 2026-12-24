@@ -1036,6 +1036,7 @@ function renderPushStatus() {
     if (voiceSelect && typeof narratorChoice === 'function') voiceSelect.value = narratorChoice();
     const langSelect = document.getElementById('settingsLang');
     if (langSelect) langSelect.value = LANGUAGES[storedLang()] ? storedLang() : '';
+    if (typeof renderSettingsRows === 'function') renderSettingsRows();
 }
 
 // Asks for permission and registers this phone. Returns 'on', 'denied' (blocked), 'dismissed' or 'error'.

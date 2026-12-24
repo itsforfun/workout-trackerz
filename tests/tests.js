@@ -2703,6 +2703,25 @@
         switchTab('today');
     });
 
+    await check('Calm Settings: five folded rows, each saying what it holds; one opens at a time and every setting is inside', () => {
+        switchTab('settings');
+        const rows = [...document.querySelectorAll('#page-settings .st-row')];
+        equal(rows.length, 5, 'rows');
+        rows.forEach(r => { r.open = false; });
+        assert(!document.getElementById('settingsGoal').checkVisibility(), 'the goal field shows before its row opens');
+        assert(document.getElementById('setSub_you').textContent.includes(tr(GOAL_NAMES[userGoal()])), 'the You row does not name the goal');
+        assert(document.getElementById('setSub_exp').textContent.trim(), 'the Experience row says nothing');
+        assert(document.getElementById('setSub_account').textContent.trim(), 'the Account row says nothing');
+        // Every setting still lives on the page, inside a row
+        ['settingsProfileForm', 'bwInput', 'cycleInfo', 'pushActions', 'nudgeSettings', 'soundToggle', 'settingsLang', 'settingsBody', 'resetPasswordBtn'].forEach(id => {
+            assert(document.getElementById(id).closest('.st-row'), id + ' is outside the rows');
+        });
+        assert(document.querySelector('#page-settings .danger-zone').closest('#setRow_account'), 'delete account left Account & data');
+        rows[0].open = true;
+        assert(document.getElementById('settingsGoal').checkVisibility(), 'the goal field stays hidden in an open row');
+        rows.forEach(r => { r.open = false; });
+    });
+
     await check('A guest in a browser tab is told their training can be lost; in the Home Screen app the card stays calm', () => {
         const savedUser = currentUser, mm = window.matchMedia;
         try {

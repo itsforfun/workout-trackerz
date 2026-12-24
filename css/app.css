@@ -2831,3 +2831,22 @@ body:has(#workoutScreen.active.wo-focus) .coach-tip { bottom:auto !important; to
 
 /* Calm Progress (v4.8) */
 .sc-note:empty { display:none; }
+
+/* ── Calmer Settings (v4.9): five rows that open in place, one at a time ── */
+#page-settings .st-rows { max-width:600px; margin:0 auto; }
+.st-row { border-bottom:1px solid var(--hairline); }
+.st-row:first-child { border-top:1px solid var(--hairline); }
+.st-row > summary { display:flex; align-items:center; gap:var(--s3); padding:18px 2px; cursor:pointer; list-style:none; -webkit-tap-highlight-color:transparent; min-height:44px; }
+.st-row > summary::-webkit-details-marker { display:none; }
+.st-row .sr-text { flex:1; min-width:0; }
+.st-row .sr-text strong { display:block; font-size:1rem; font-weight:500; color:var(--text); }
+.st-row .sr-text small { display:block; margin-top:3px; font-size:0.8rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.st-row .sr-text small:empty { display:none; }
+.st-row .sr-chev { width:18px; height:18px; flex:none; fill:none; stroke:var(--text-muted); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; transition:transform .3s var(--ease); }
+.st-row[open] .sr-chev { transform:rotate(90deg); }
+.st-row[open] > summary strong { color:var(--accent); }
+.st-row .sr-body { padding:4px 2px 28px; animation:rise .35s var(--ease) both; }
+#page-settings .sr-body .day-label { margin-top:32px !important; }
+#page-settings .sr-body > .auth-error + form, #page-settings .sr-body > .day-label:first-child { margin-top:0 !important; }
+#page-settings .sr-body .danger-zone { margin-top:32px; }
+#page-settings .settings-pro { margin-top:40px; }
