@@ -1,0 +1,13 @@
+Exercise clips in clips/*.webp
+
+Rendered for Odyr from "Male and Female Body Base Mesh – 28 Animations 3D Model (10K Polygons) + 76 Sound Effects"
+by 3DDisco, bought by the owner on Superhive (formerly Blender Market) under its Royalty Free licence
+(https://superhivemarket.com/page/royalty-free-license): commercial use allowed; no reselling, redistributing
+or repackaging of the product itself without the creator's permission.
+
+Only rendered images are published here. The model files (.glb, .fbx, .blend …) are never part of this
+repository or the app. Faces and anatomy were smoothed away and the equipment and bench were added for Odyr.
+
+Permission: on 2026-12-02 the creator (Emil, 3DDisco) answered the owner in writing through Superhive:
+showing only images and video clips rendered from the models is "completely fine"; letting users download
+the 3D model itself to their phone is not OK (that would amount to reselling it through the app).

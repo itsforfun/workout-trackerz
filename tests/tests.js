@@ -371,6 +371,9 @@
         const sessions = metaFor('_sessions');
         const savedSessions = { ...sessions };
         const savedMale = allData.male;
+        // The fixture's other programs are dated from today: keep them out of this check's fixed dates
+        const savedOthers = {};
+        Object.keys(allData).filter(k => !k.startsWith('_') && k !== 'male').forEach(k => { savedOthers[k] = allData[k]; delete allData[k]; });
         try {
             currentProgram = 'male';
             const forge = PROGRAMS.male;
@@ -388,6 +391,8 @@
             equal(loggedExerciseName(forge, 'db-bench~my-own-press', allData.male['db-bench~my-own-press'][0]), 'Incline DB Press', 'a saved swap name wins');
             // Legs left behind: push and pull this week, legs 12 days ago
             allData.male = {};
+            dayEx(0).forEach(ex => log(allData.male, ex, 0, '2026-11-24'));
+            dayEx(1).forEach(ex => log(allData.male, ex, 0, '2026-11-26'));
             dayEx(2).forEach(ex => log(allData.male, ex, 0, '2026-11-28'));
             dayEx(0).forEach(ex => log(allData.male, ex, 1, '2026-12-08'));
             dayEx(1).forEach(ex => log(allData.male, ex, 1, '2026-12-09'));
@@ -442,6 +447,7 @@
         } finally {
             currentProgram = savedProgram;
             allData.male = savedMale;
+            Object.assign(allData, savedOthers);
             Object.keys(sessions).forEach(k => delete sessions[k]);
             Object.assign(sessions, savedSessions);
         }
@@ -593,6 +599,12 @@
         });
     });
 
+    await check('Bronze clips only for the exercises they show exactly', () => {
+        equal(['DB Bench Press', 'Barbell Bench Press', 'Push-Ups', 'Crunch', 'Bodyweight Squat'].map(guideClip).join(), 'benchdb,bench,pushup,crunch,squat', 'matched');
+        equal(['Incline DB Press', 'Cable Crunch', 'Goblet Squat', 'Pike Push-Up', 'Incline Push-Ups', 'Machine Chest Press', 'Barbell Back Squat'].map(guideClip).filter(Boolean).join(), '', 'only exact matches');
+        Object.values(GUIDE_CLIPS).forEach(c => assert(c.frames > 10 && c.frames <= CLIP_COLS * 8 && c.ms > 1000, 'clip sheet'));
+    });
+
     await check('Guide figures keep their limb lengths through every movement, and hands stay on fixed bars', () => {
         const span = (P, a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]);
         Object.entries(GUIDE_DEMOS).filter(([, demo]) => !demo.glide).forEach(([move, demo]) => {
@@ -616,7 +628,9 @@
             currentProgram = id;
             PROGRAMS[id].exercises.forEach(e => {
                 openGuide(e.id);
-                assert(document.querySelectorAll('#guideBody .guide-demo .gd-limb').length >= 7 && !/NaN/.test(document.querySelector('#guideBody .guide-demo').innerHTML), `no demo drawn for ${e.name}`);
+                const clip = document.querySelector('#guideBody .guide-clip');
+                assert(clip ? guideClip(exerciseDisplayName(e, getCurrentWeek())) === clip.dataset.clip
+                    : document.querySelectorAll('#guideBody .guide-demo .gd-limb').length >= 7 && !/NaN/.test(document.querySelector('#guideBody .guide-demo').innerHTML), `no demo drawn for ${e.name}`);
                 assert(document.querySelectorAll('#guideBody .guide-cues li').length === 3, `cues missing for ${e.name}`);
             });
         });

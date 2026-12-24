@@ -11,6 +11,7 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 
 | Item | What's left |
 |---|---|
+| Muscle lighting | Owner 2026-12-02: keep lighting supporting muscles too (at half), as now |
 | Body colours in four steps (v3.1) | See it on the iPhone in daylight and with Settings → Accessibility → Colour Filters → Greyscale; ask a tester which muscle needs more work this week |
 | Bronze figures (v4.3) | On the iPhone: smoothness, colours in daylight and greyscale; a woman tester on her figure |
 | One-tap reminders (v4.2) | Accept it on an iPhone (Home Screen app) and see the 8:00 reminder arrive on a training day |
@@ -32,8 +33,9 @@ Status: **Done** · **Check** (built, still needs a look on the iPhone or a smal
 | French version (v1.35–1.36) | A native French speaker using it for a few days |
 | Decimals in French text | Show "62,5 kg" instead of "62.5 kg" (typing a comma already works) |
 | Badge rarity ("Top 25%") | Estimated for now; switch to real numbers once there are enough users |
-| Privacy page (v1.79) | Add a contact email address. Parked 2026-10-30: odyr.com is for sale on Afternic (premium), odyr.app is taken; getodyr.com / odyrapp.com / odyr.fit / odyr.io looked free. Plan: buy one at Cloudflare (~$10/yr) and forward hello@ to Gmail with Cloudflare Email Routing, or use a free odyr.app@gmail.com for now |
-| Name "Odyr" | Formal trademark search before charging money |
+| Password-reset email | Parked 2026-12-02: Supabase's built-in sender allows only a few emails an hour, so resets may not arrive. Plan: a Gmail just for Odyr + App password → Supabase → Authentication → Emails → SMTP (smtp.gmail.com, 465, sender name Odyr), then Rate Limits → 30 emails/hour, then test "Forgot password?" |
+| Privacy page (v1.79) | Add a contact email address. Parked again 2026-12-02 by the owner. Parked 2026-10-30: odyr.com is for sale on Afternic (premium), odyr.app is taken; getodyr.com / odyrapp.com / odyr.fit / odyr.io looked free. Plan: buy one at Cloudflare (~$10/yr) and forward hello@ to Gmail with Cloudflare Email Routing, or use a free odyr.app@gmail.com for now |
+| Name "Odyr" | First check 2026-12-02 (researcher, web only; official databases blocked automated access): no live ODYR mark found; watch the App Store fitness app "Ody – AI Fitness & Body Scans"; ODYSSO (UK, classes 9/41) low risk. Next: owner searches ODYR, ODYRA, ODIR, ODY, ODER in classes 9, 41, 42, 44 at tmsearch.uspto.gov, tmdn.org/tmview, branddb.wipo.int, CIPO, data.inpi.fr; a lawyer's clearance search before charging; file in 9, 41, 42 (USPTO $350 per class) |
 | Summary and share cards (v1.38) | Try them after a real workout on the iPhone |
 | Pro waitlist (v1.39) | Table is live; check Supabase → Table Editor → pro_waitlist after people have used the app for a few weeks |
 | Tab bar lens (v1.43–1.44) | Try the glide and the drag on the iPhone; tune speed or stretch if needed |
@@ -47,7 +49,7 @@ Confirmed on the live project 2026-12-02: anonymous sign-ins on, the delete-acco
 - Release 1 "Clarity" (started in v4.3: brighter text, gold Start, calmer Today hero, gold on the next set's tick with Finish quiet until done, upcoming workout cards less dim, tidier badge row on Progress, one label and one number style, empty states in the app's voice): done, waiting for the owner's look on an iPhone
 - Release 2 "Alive": built in v4.3 (rest timer as the open ring, ember light per ticked set, horizon behind the saga card, compact program menu with line emblems, Progress rhythm, three depths), waiting for the owner's look on an iPhone
 - Calm screens, one thing at a time (owner: "easy on the eye like Duolingo", 2026-12-02; idea coach: subtract, don't polish). Tappable prototype: https://claude.ai/artifact/JqqrpbgsStcRGtuCJEhpzy (Today asks one thing, workout one set at a time with drag-to-change numbers, full-screen rest, short summary). Plan in order: workout focus mode (keep a "show everything" switch, never more taps per set) → one reaction per tap (XP/badges wait for the summary) → Today one thing → Progress one question per view → Settings as five rows. Rule: nothing new on a main screen unless something leaves. Waiting for the owner's go
-- 3DDisco base-mesh pair (bought 2026-12-02): rendered clips for 5 guide moves built and PARKED by the owner (uncommitted on the Mac, not deployed); waiting for the seller's answer on shipping the model itself; unused: sit-up, bike, walk/run, swim, kickboxing animations and 76 sound effects
+- 3DDisco base-mesh pair (bought 2026-12-02): rendered clips for 5 guide moves shipped in v4.5 (seller confirmed in writing: rendered images/clips fine, the model file may never ship); unused so far: sit-up, bike, walk/run, swim, kickboxing animations and 76 sound effects (cardio or warm-up ideas, ask the owner)
 - Paid body: NexStudio pair ($129.35 Commercial until 2026-12-02) as pre-rendered frames; the owner chose free only for now
 - Lats as their own wing; lighting single heads (rear delts) needs exercise data per head
 
@@ -164,6 +166,7 @@ Confirmed on the live project 2026-12-02: anonymous sign-ins on, the delete-acco
 | 3.2 | First female 3D figure and the Body figure setting (Automatic / Female / Male) |
 | 3.3 | Matched pair of 3D figures (male and female from one base body, same style): smooth borders, grooves, rounded muscle groups; BodyParts3D retired |
 | 3.4 | Missed sessions: rotation in rounds (a skipped session comes next, Catch-up label), projected top-up of one set for muscles a missed or trimmed session left short; balance over time: swaps counted for what they train, a muscle left 10+ days or short 2 of 3 weeks is named on the coach card and in the recap |
+| 4.5 | Bronze exercise clips in the guide for bench press (barbell and dumbbell), push-ups, the floor crunch and the bodyweight squat, rendered from the 3DDisco pair with the seller's written OK (clips only, never the model) |
 | 4.4 | Guests in a browser tab are told their training can be lost after a week away, with a workout count; the Home Screen app keeps the calm card |
 | 4.3 | Cast bronze and gold figures with separate muscle heads; tapping a muscle row turns the figure and lights only it; flat map when a phone drops 3D, and it comes back. Clarity: brighter text, gold on the next action, one label and number style, calmer workout headers, empty states |
 | 4.2 | One-tap reminders after the first workout: real training days, nothing else switched on; install steps in iPhone Safari, guests save first |

@@ -595,12 +595,56 @@ function openLibraryGuide(name) {
     showGuide(entry, name, EQUIPMENT[entry.equipment] || '');
 }
 
+// Rendered bronze clips for the few exercises the licensed 3DDisco animations show exactly (bodyweight moves,
+// plus a bench press with gold equipment added). Frame sheets in clips/ (tools/proto/basemesh/clips.html makes them;
+// the model file never leaves the owner's Mac). Everything else keeps the drawn figure.
+const GUIDE_CLIPS = {
+    bench: { match: /^(barbell bench press|bench press|close-grip bench press|smith machine bench)$/, frames: 32, ms: 2133 },
+    benchdb: { match: /^(db|dumbbell) bench press$/, frames: 32, ms: 2133 },
+    pushup: { match: /^(close-grip |diamond |deficit )?push-ups?$/, frames: 26, ms: 1767 },
+    crunch: { match: /^crunch(es)?$/, frames: 23, ms: 1500 },
+    squat: { match: /^(bodyweight|air) squats?$/, frames: 34, ms: 2267 },
+};
+const CLIP_COLS = 8;
+let guideClipTimer = null;
+
+function guideClip(name) {
+    const n = String(name || '').trim().toLowerCase();
+    return Object.keys(GUIDE_CLIPS).find(k => GUIDE_CLIPS[k].match.test(n)) || null;
+}
+
+function guideClipHtml(key, move) {
+    const sex = typeof bodySex === 'function' && bodySex() === 'f' ? 'f' : 'm';
+    const rows = Math.ceil(GUIDE_CLIPS[key].frames / CLIP_COLS);
+    return `<div class="guide-clip" data-clip="${key}" role="img" aria-label="${escapeHtml(tr('How the movement looks'))}"
+        style="background-image:url('clips/${key}-${sex}.webp');background-size:${CLIP_COLS * 100}% ${rows * 100}%"></div>
+        <template class="guide-clip-fallback">${guideDemoSvg(move)}</template>`;
+}
+
+// Steps through the sheet; Reduce Motion keeps the first frame. A sheet that can't load gives way to the drawn figure.
+function playGuideClip() {
+    clearInterval(guideClipTimer);
+    const el = document.querySelector('#guideBody .guide-clip');
+    if (!el) return;
+    const c = GUIDE_CLIPS[el.dataset.clip], rows = Math.ceil(c.frames / CLIP_COLS);
+    const url = el.style.backgroundImage.slice(5, -2), probe = new Image();
+    probe.onerror = () => { const fb = el.nextElementSibling; if (fb && el.isConnected) el.outerHTML = fb.innerHTML; clearInterval(guideClipTimer); };
+    probe.src = url;
+    let i = 0;
+    const show = () => {
+        el.style.backgroundPosition = `${(i % CLIP_COLS) / (CLIP_COLS - 1) * 100}% ${rows > 1 ? Math.floor(i / CLIP_COLS) / (rows - 1) * 100 : 0}%`;
+    };
+    show();
+    if (prefersReducedMotion()) return;
+    guideClipTimer = setInterval(() => { if (!el.isConnected) return clearInterval(guideClipTimer); i = (i + 1) % c.frames; show(); }, c.ms / c.frames);
+}
+
 function showGuide(ex, name, meta) {
     const move = guideMove(name) || guideMove(ex.name);
     const text = GUIDE_TEXT[move];
     const muscles = exerciseMuscles(name).main.length ? exerciseMuscles(name) : exerciseMuscles(ex.name);
     document.getElementById('guideBody').innerHTML = `
-        ${move ? `<div class="guide-stage">${guideDemoSvg(move)}</div>` : ''}
+        ${move || guideClip(name) ? `<div class="guide-stage">${guideClip(name) ? guideClipHtml(guideClip(name), move) : guideDemoSvg(move)}</div>` : ''}
         <h2 class="guide-title">${escapeHtml(name)}</h2>
         <div class="guide-meta">${escapeHtml(meta)}</div>
         ${muscles.main.length ? `
@@ -620,8 +664,10 @@ function showGuide(ex, name, meta) {
         <p class="guide-foot">If something hurts, stop and swap it out.</p>
     `;
     document.getElementById('guideModal').classList.add('active');
+    playGuideClip();
 }
 
 function closeGuide() {
+    clearInterval(guideClipTimer);
     document.getElementById('guideModal').classList.remove('active');
 }

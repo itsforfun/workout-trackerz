@@ -1362,6 +1362,7 @@ I18N_PACKS.fr = {
         "Share image preview": "Aperçu de l’image à partager",
         "Level {} · {}": "Niveau {} · {}",
         "{} · top {} {}": "{} · max {} {}",
+        "How the movement looks": "Le mouvement en image",
         "Coach's note": "Note du coach",
         "How to": "Comment faire",
         "Avoid": "À éviter",
