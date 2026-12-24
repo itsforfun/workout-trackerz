@@ -329,6 +329,13 @@ function renderTodayRows() {
 function openTodaySheet(kind) {
     haptic();
     closeTodaySheet();
+    if (kind === 'body') {
+        if (!document.querySelector('#todayMuscles .body-hero')) return;
+        todaySheetOpen = 'body';
+        renderTodayBody();   // moves the figure (and its live canvas) into the sheet, with every detail shown
+        document.getElementById('todayModal').classList.add('active');
+        return;
+    }
     const part = document.querySelector(`#todayHold [data-sheet="${kind}"]`);
     if (!part) return;
     if (kind === 'habits') { habitsOpen = true; renderHabits(); }
@@ -352,7 +359,8 @@ function closeTodaySheet() {
     const wasOpen = todaySheetOpen;
     modal.classList.remove('active');
     todaySheetOpen = null;
-    if (wasOpen) renderTodayRows();   // a habit ticked or a quest opened in the sheet
+    if (wasOpen === 'body') renderTodayBody();   // back onto the card, calm again
+    else if (wasOpen) renderTodayRows();   // a habit ticked or a quest opened in the sheet
 }
 
 // Tiles sit two to a row; one left alone at the end (quests not open yet, cardio card hidden) takes the full row

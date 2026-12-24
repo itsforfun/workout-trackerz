@@ -235,11 +235,14 @@ function renderTodayBody(session = bodySession, restDay = bodyRestDay) {
     const week = weeklyMuscleSets();
     const hasWeek = Object.values(week).some(n => n > 0);
     // Keep the element (and its live canvas) and move it to whichever card is on screen
-    const home = restDay ? document.getElementById('restBody') : document.getElementById('liftView');
+    // Calm (v4.7): on the card only the figure and a line of muscle names; the details open in a sheet
+    const inSheet = typeof todaySheetOpen !== 'undefined' && todaySheetOpen === 'body';
+    const home = inSheet ? document.getElementById('todaySheet') : restDay ? document.getElementById('restBody') : document.getElementById('liftView');
     if (el.parentElement !== home) {
-        if (restDay) home.appendChild(el);
+        if (restDay || inSheet) home.appendChild(el);
         else home.insertBefore(el, document.getElementById('todayHint'));
     }
+    el.classList.toggle('calm', !inSheet);
     if (!session && !hasWeek) {
         if (typeof unmountBody3d === 'function') unmountBody3d();
         el.innerHTML = '';
@@ -256,7 +259,9 @@ function renderTodayBody(session = bodySession, restDay = bodyRestDay) {
                         <div class="b3-flat"></div>
                     </div>
                     <div class="bh-read"></div>
+                    <button class="bh-open" onclick="openTodaySheet('body')" aria-label="Muscles this session"></button>
                 </div>
+                <button class="bh-caption" onclick="openTodaySheet('body')"></button>
                 <div class="bh-legend"></div>
                 <div class="bh-sets"></div>
             </div>`;
@@ -287,6 +292,8 @@ function renderTodayBody(session = bodySession, restDay = bodyRestDay) {
         ${!rows.length ? '<span class="bh-empty">Nothing trained yet this week</span>' : ''}
         ${missing.length ? `<p class="bh-missing"><span>Not trained this week:</span> ${muscleList(missing)}</p>` : ''}
         <button class="mw-link" onclick="openExerciseLibrary()">Exercise library ›</button>`;
+    const names = rows.filter(([, n]) => n).slice(0, 3).map(([g]) => tr(g.name));
+    el.querySelector('.bh-caption').innerHTML = `${escapeHtml(names.length ? names.join(' · ') : tr('Nothing trained yet this week'))} <span aria-hidden="true">›</span>`;
     const legend = el.querySelector('.bh-legend');
     legend.innerHTML = bodyLegendHtml(mode);
     legend.classList.toggle('focused', !!bodyFocus);

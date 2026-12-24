@@ -1192,6 +1192,25 @@
         }
     });
 
+    await check('Calm Today: the card shows the figure and muscle names; the details open in a sheet and come back', () => {
+        showScreen('app');
+        todayMode = null;
+        switchTab('today');
+        const el = document.getElementById('todayMuscles');
+        if (!el.querySelector('.body-hero')) return;
+        assert(el.classList.contains('calm'), 'the card is not calm');
+        equal(el.querySelector('.bh-read').offsetWidth, 0, 'the muscle list shows on the card');
+        equal(el.querySelector('.bh-legend').offsetWidth, 0, 'the legend shows on the card');
+        assert(el.querySelector('.bh-caption').offsetWidth && el.querySelector('.bh-caption').textContent.trim(), 'no muscle names');
+        el.querySelector('.bh-caption').click();
+        equal(el.parentElement.id, 'todaySheet', 'the figure did not move into the sheet');
+        assert(!el.classList.contains('calm') && el.querySelector('.bh-read').offsetWidth, 'the sheet hides the details');
+        closeTodaySheet();
+        equal(el.parentElement.id, 'liftView', 'the figure did not come back');
+        assert(el.classList.contains('calm'), 'back on the card but not calm');
+        equal(document.getElementById('todaySaga').offsetWidth, 0, 'the journey line still shows on the card');
+    });
+
     await check('Calm Today: the session, then This week, Habits and Journey rows that open sheets', () => {
         showScreen('app');
         todayMode = null;

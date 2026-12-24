@@ -2969,6 +2969,7 @@ I18N_PACKS.fr = {
         "{#}+ sets": "{0}+ séries",
         "Your muscles in 3D. Drag to turn, tap a muscle for its exercises.": "Tes muscles en 3D. Fais glisser pour tourner, touche un muscle pour voir ses exercices.",
         "Nothing trained yet this week": "Rien de travaillé cette semaine",
+        "Muscles this session": "Muscles de cette séance",
         "Cardio sessions this week, cardio minutes toward your weekly target, and today's steps. A ring turns gold when it closes.": "Les séances de cardio de la semaine, les minutes de cardio vers ton objectif hebdomadaire et les pas du jour. Un anneau devient doré quand il se ferme.",
         "Cardio sessions this week and today's steps. A ring turns gold when it closes.": "Les séances de cardio de la semaine et les pas du jour. Un anneau devient doré quand il se ferme.",
         "Lifting this week, cardio minutes toward your weekly target, and today's steps. A ring turns gold when it closes.": "La muscu de la semaine, les minutes de cardio vers ton objectif hebdomadaire et les pas du jour. Un anneau devient doré quand il se ferme.",
