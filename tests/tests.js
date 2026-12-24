@@ -1168,7 +1168,7 @@
         showScreen('app');
     });
 
-    await check('Full walkthrough (Replay) covers the journey, week, quests and Settings, and fits the cardio setting', () => {
+    await check('Full walkthrough (Replay) covers the week, journey, habits and Settings, and fits the cardio setting', () => {
         const saved = userProfile;
         try {
             showScreen('app');
@@ -1176,21 +1176,57 @@
             switchTab('today');
             tourFull = true;
             const titles = tourSteps().map(s => s.title);
-            ['Your journey', 'Your week', 'Weekly quests', 'Steps', 'Daily habits', 'Progress', 'Settings'].forEach(t =>
+            ['This week', 'Your journey', 'Daily habits', 'Progress', 'Settings'].forEach(t =>
                 assert(titles.includes(t), `walkthrough has no "${t}" stop`));
             const shown = tourSteps().filter(s => { const el = document.querySelector(s.target); return el && el.getBoundingClientRect().width; });
-            assert(shown.length >= 8, `only ${shown.length} walkthrough stops can be shown`);
+            assert(shown.length >= 6, `only ${shown.length} walkthrough stops can be shown`);
             userProfile = { ...saved, cardio: 'off' };
             switchTab('today');
-            equal(tourSteps()[0].title, 'Two rings', 'cardio Off: two rings');
-            assert(!/cardio minutes/.test(tourSteps()[0].text), 'cardio Off: rings text still mentions cardio');
+            assert(!/cardio minutes/.test(tourSteps()[0].text), 'cardio Off: the week text still mentions cardio');
             userProfile = { ...saved, cardio: 'standard' };
             switchTab('today');
-            equal(tourSteps()[0].title, 'Three rings', 'cardio on: three rings');
+            assert(/cardio minutes/.test(tourSteps()[0].text), 'cardio on: the week text names cardio');
         } finally {
             userProfile = saved;
             tourFull = false;
         }
+    });
+
+    await check('Calm Today: the session, then This week, Habits and Journey rows that open sheets', () => {
+        showScreen('app');
+        todayMode = null;
+        switchTab('today');
+        const rows = [...document.querySelectorAll('#todayRows .today-row')];
+        equal(rows.map(r => r.id).join(','), 'row_week,row_habits,row_journey', 'three rows');
+        const hold = document.getElementById('todayHold');
+        assert(hold.hidden && hold.contains(document.getElementById('todayHero')) && hold.contains(document.getElementById('sagaCard')), 'the cards wait off screen');
+        // This week: rings, week strip and quests move into the sheet, still drawn
+        openTodaySheet('week');
+        const sheet = document.getElementById('todaySheet');
+        assert(document.getElementById('todayModal').classList.contains('active'), 'the sheet opens');
+        assert(sheet.contains(document.getElementById('todayHero')) && sheet.querySelector('.ring-tile'), 'the rings are in the sheet');
+        renderToday();
+        assert(sheet.contains(document.getElementById('todayHero')) && sheet.querySelector('.ring-tile'), 'a redraw keeps the sheet filled');
+        closeTodaySheet();
+        assert(hold.contains(document.getElementById('todayHero')) && !sheet.children.length, 'the cards go back on close');
+        // Habits: ticking one updates the row's count
+        const savedHabits = allData._habits;
+        allData._habits = {};
+        openTodaySheet('habits');
+        assert(sheet.querySelector('.habits-card[open]'), 'habits open in the sheet');
+        toggleHabit(1, true);
+        closeTodaySheet();
+        assert(/^1 (of|sur) /.test(document.querySelector('#row_habits .tr-value').textContent.trim()), `habit count: ${document.querySelector('#row_habits .tr-value').textContent}`);
+        allData._habits = savedHabits;
+        // Journey: the saga card, and leaving Today closes the sheet
+        openTodaySheet('journey');
+        assert(sheet.querySelector('.saga-card .road-traveller'), 'the saga card is in the sheet');
+        switchTab('progress');
+        assert(!document.getElementById('todayModal').classList.contains('active') && hold.contains(document.getElementById('sagaCard')), 'changing tab closes the sheet');
+        switchTab('today');
+        // Nothing but the session and three rows above the fold on a phone
+        const page = document.getElementById('page-today');
+        assert(!page.querySelector('.today-tiles:not(#todayHold .today-tiles)'), 'tiles still on the page');
     });
 
     await check('First visit: a 3-stop tour, then one-time tips that show once each', async () => {
@@ -2673,7 +2709,8 @@
         equal(fonts.size, 1, [...fonts].join(' / '));
     });
 
-    await check('Workout mode: gold on the next set to tick, on Finish only when every set is done', () => {
+    await check('Workout mode: gold on the next set to tick, on Finish only when every set is done (full list)', () => {
+        localStorage.setItem('odyr_wo_view', 'list');
         activeWorkout = null;
         beginWorkout(null);
         const finish = document.getElementById('woFinish');
@@ -2688,9 +2725,11 @@
         activeWorkout = null;
         try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
         showScreen('app');
+        localStorage.removeItem('odyr_wo_view');
     });
 
-    await check('Workout mode: remove a set, skip the rest, or one set of each when short on time', () => {
+    await check('Workout mode: remove a set, skip the rest, or one set of each when short on time (full list)', () => {
+        localStorage.setItem('odyr_wo_view', 'list');
         activeWorkout = null;
         beginWorkout(null);
         const exId = Object.keys(activeWorkout.rows)[0];
@@ -2726,6 +2765,86 @@
         assert(!document.querySelector('.wo-short'), 'Short on time still offered after trimming');
         activeWorkout = null;
         try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
+        showScreen('app');
+        localStorage.removeItem('odyr_wo_view');
+    });
+
+    await check('Calm workout: one set at a time, Done ticks it and rests, the last set leads to Finish', () => {
+        localStorage.removeItem('odyr_wo_view');
+        activeWorkout = null;
+        beginWorkout(null);
+        assert(document.getElementById('workoutScreen').classList.contains('wo-focus'), 'the calm view is the default');
+        assert(!document.querySelector('.wo-card'), 'the full list is not drawn');
+        const slots = Object.keys(activeWorkout.rows);
+        const first = slots[0];
+        assert(document.querySelector('.fs-name') && document.getElementById('fsGo'), 'one set with a Done button');
+        equal(document.querySelectorAll('.fs-dot').length, activeWorkout.rows[first].length, 'a dot per set');
+        // Change the reps with the steppers, then Done
+        toggleFocusEdit('reps');
+        assert(document.querySelectorAll('.fs-stepbtn').length === 2, 'tapping a number shows − and +');
+        const before = parseInt(activeWorkout.rows[first][0].reps || activeWorkout.rows[first][0].target) || 0;
+        bumpFocus(1);
+        equal(parseInt(activeWorkout.rows[first][0].reps), before + 1, '+ adds a rep');
+        focusDone();
+        assert(activeWorkout.rows[first][0].done, 'Done ticks the set');
+        assert(rest.interval, 'rest starts');
+        assert(document.getElementById('fsRestArc') && document.querySelector('.fs-chips'), 'rest fills the screen and asks how it felt');
+        rateSet(first, 0, 2);
+        equal(activeWorkout.rows[first][0].rir, 2, 'the effort is saved');
+        assert(document.querySelector('.fs-chips .on'), 'the chosen effort shows');
+        stopRest();
+        assert(document.querySelector('.fs-dot.done') && !/Save change|Enregistrer/.test(document.getElementById('fsGo').textContent), 'back to the next set after rest');
+        equal(focusTarget().i, 1, 'the second set is next');
+        // A finished set can be picked and changed without being ticked again
+        focusPick(first, 0);
+        assert(/Save change|Enregistrer/.test(document.getElementById('fsGo').textContent), 'a done set offers Save change');
+        focusDone();
+        equal(focusTarget().i, 1, 'back to the next set');
+        // Jump to another exercise from the list
+        openFocusList();
+        assert(document.querySelectorAll('#focusSheet .fs-item').length === slots.length + 1, 'every exercise is listed, plus the full list');
+        focusJump(slots[slots.length - 1]);
+        equal(focusTarget().slot, slots[slots.length - 1], 'jumped to the last exercise');
+        // The menu: add a set, then everything done leads to Finish
+        openFocusMore();
+        assert(/Add a set|Ajouter une série/.test(document.getElementById('focusSheet').textContent), 'the menu offers Add a set');
+        closeFocusSheet();
+        Object.values(activeWorkout.rows).flat().forEach(r => { r.done = true; r.reps = r.reps || '8'; });
+        const last = Object.keys(activeWorkout.rows).pop();
+        activeWorkout.rows[last][activeWorkout.rows[last].length - 1].done = false;
+        activeWorkout.focus = { slot: last, pick: null };
+        renderFocus();
+        // No reps yet: Done asks for them instead of saving a set that won't count
+        const lastRow = activeWorkout.rows[last][activeWorkout.rows[last].length - 1];
+        const savedReps = [lastRow.reps, lastRow.target];
+        lastRow.reps = ''; lastRow.target = '';
+        renderFocus();
+        focusDone();
+        assert(!lastRow.done && focusEdit === 'reps', 'a set with no reps was ticked');
+        [lastRow.reps, lastRow.target] = savedReps;
+        lastRow.reps = lastRow.reps || '8';
+        let restPushes = 0;
+        const realStart = startRest;
+        window.startRest = (...args) => { restPushes++; return realStart(...args); };
+        focusDone();
+        window.startRest = realStart;
+        equal(restPushes, 0, 'a rest (and its push) started after the last set');
+        assert(!rest.interval, 'no rest after the last set');
+        assert(document.querySelector('.fs-end') && document.getElementById('woFinish').classList.contains('btn-primary'), 'Finish comes next');
+        assert(document.querySelector('.fs-end .fs-chips'), 'the last set can be rated on the end screen');
+        document.querySelector('.fs-end .fs-chips button').click();
+        assert(lastRow.rir !== undefined, 'rating the last set saved');
+        // Every control in the calm view is finger-sized
+        const smallFs = [...document.querySelectorAll('.fs button, .fs-go')].filter(el => el.offsetWidth && el.getBoundingClientRect().height < 40 && getComputedStyle(el, '::after').position !== 'absolute');
+        equal(smallFs.map(el => el.className || el.textContent).join(','), '', 'small buttons in the calm workout');
+        // Show every set brings back the list, and remembers it
+        setWoView('list');
+        assert(document.querySelector('.wo-card') && document.querySelector('.wo-view-switch'), 'the full list, with a way back');
+        setWoView('focus');
+        assert(document.querySelector('.fs'), 'back to one set');
+        activeWorkout = null;
+        try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
+        localStorage.removeItem('odyr_wo_view');
         showScreen('app');
     });
 

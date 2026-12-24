@@ -314,6 +314,7 @@ async function handleLogout() {
 
 // Nothing of one account may carry over to the next one on this phone
 function resetAccountState() {
+    if (typeof sagaGained !== 'undefined') sagaGained = 0;   // the last account's "+N leagues" never shows for the next
     clearTimeout(saveTimer);    // a save queued for the old account must never fire for the next one
     savesInFlight = 0;
     currentUser = null;

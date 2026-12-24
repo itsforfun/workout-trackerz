@@ -233,6 +233,7 @@ function renderToday() {
         renderCardioDay(prog, week, nextDay);
         renderMobility();
         renderHabits();
+        renderTodayRows();
         return;
     }
     document.getElementById('startWorkoutBtn').setAttribute('onclick', 'startWorkout()');
@@ -290,6 +291,68 @@ function renderToday() {
     renderMobility();
     renderHabits();
     layoutTodayTiles();
+    renderTodayRows();
+}
+
+// ── Calm Today (v4.6): the session, then three quiet rows. Each opens a sheet holding the cards that used to sit on
+// Today (week strip, rings, quests, cardio and mobility; habits; the saga card). The cards move into the sheet and back,
+// so every render function keeps drawing them by id wherever they are.
+let todaySheetOpen = null;
+
+function renderTodayRows() {
+    const el = document.getElementById('todayRows');
+    if (!el || !currentProgram || !PROGRAMS[currentProgram]) return;
+    const prog = PROGRAMS[currentProgram];
+    const done = getStreakStats().thisWeek;
+    const target = weeklyLiftTarget(prog);
+    const habits = dailyHabits();
+    const checked = new Set((metaFor('_habits')[todayStr()]) || []);
+    if (stepsOn(todayStr()) >= stepGoal()) checked.add(0);
+    const j = journey();
+    const next = landmarksOf(j.saga)[j.next];
+    // A gold dot when the journey has something waiting: a journal page, a letter, a fork in the road
+    const waiting = journalUnreadCount() > 0 || !!pendingLetter() || !!pendingCrossroad();
+    const gained = typeof sagaGained === 'number' ? sagaGained : 0;
+    const row = (kind, label, value, extra = '') => `
+        <button class="today-row" id="row_${kind}" onclick="openTodaySheet('${kind}')">
+            <span>${escapeHtml(tr(label))}</span>
+            <span class="tr-value${extra}">${value}</span>
+        </button>`;
+    el.innerHTML =
+        row('week', 'This week', escapeHtml(tr(isCardioProgram(prog) ? `${done} of ${target} sessions` : `${done} of ${target} workouts`)), done >= target && target > 0 ? ' all' : '') +
+        row('habits', 'Habits', escapeHtml(tr(`${checked.size} of ${habits.length}`)), checked.size === habits.length ? ' all' : '') +
+        row('journey', 'Journey', (waiting ? '<i class="tr-dot"></i>' : '') + escapeHtml(gained > 0
+            ? tr(gained === 1 ? '+1 league' : `+${gained.toLocaleString(LOCALE)} leagues`)
+            : tr(j.toNext === 1 ? `1 league to ${next[0]}` : `${j.toNext.toLocaleString(LOCALE)} leagues to ${next[0]}`)), gained > 0 ? ' gain' : '');
+}
+
+function openTodaySheet(kind) {
+    haptic();
+    closeTodaySheet();
+    const part = document.querySelector(`#todayHold [data-sheet="${kind}"]`);
+    if (!part) return;
+    if (kind === 'habits') { habitsOpen = true; renderHabits(); }
+    document.getElementById('todaySheet').appendChild(part);
+    todaySheetOpen = kind;
+    document.getElementById('todayModal').classList.add('active');
+    layoutTodayTiles();
+    if (kind === 'week') renderTodayHero();   // the rings sweep in and the numbers roll now that they're in view
+    // The traveller's walk since the last visit played while the card was folded away: walk it again, now in view
+    if (kind === 'journey') {
+        if (sagaGained > 0 && sagaGlide) travelTo(document.querySelector('#sagaCard svg'), sagaGlide[0], sagaGlide[1]);
+        sagaGained = 0;
+    }
+}
+
+function closeTodaySheet() {
+    const modal = document.getElementById('todayModal');
+    if (!modal) return;
+    const hold = document.getElementById('todayHold');
+    document.querySelectorAll('#todaySheet [data-sheet]').forEach(part => hold.appendChild(part));
+    const wasOpen = todaySheetOpen;
+    modal.classList.remove('active');
+    todaySheetOpen = null;
+    if (wasOpen) renderTodayRows();   // a habit ticked or a quest opened in the sheet
 }
 
 // Tiles sit two to a row; one left alone at the end (quests not open yet, cardio card hidden) takes the full row
@@ -643,6 +706,7 @@ function cardioWeek() {
 
 function setTodayMode(mode) {
     haptic();
+    closeTodaySheet();
     todayMode = mode;
     renderToday();
     window.scrollTo(0, 0);

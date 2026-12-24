@@ -107,7 +107,7 @@ function workoutExercise(exId) {
 function resumeWorkout() {
     renderWorkout();
     showScreen('workout');
-    queueTip('wo-first');
+    queueTip(focusMode() ? 'fs-first' : 'wo-first');
     updateWorkoutClock();
 }
 
@@ -157,9 +157,12 @@ function renderWorkout() {
     const prog = PROGRAMS[currentProgram];
     const w = activeWorkout;
     document.getElementById('workoutTitle').textContent = prog.days[w.day];
+    // One set at a time unless this phone chose the full list (js/focus.js)
+    document.getElementById('workoutScreen').classList.toggle('wo-focus', focusMode());
+    if (focusMode()) { renderFocus(); return; }
     const body = document.getElementById('workoutBody');
 
-    body.innerHTML = workoutBannerHtml() + workoutWarmupHtml() + Object.entries(w.rows).map(([exId, rows]) => {
+    body.innerHTML = `<button class="wo-view-switch" onclick="setWoView('focus')">One set at a time</button>` + workoutBannerHtml() + workoutWarmupHtml() + Object.entries(w.rows).map(([exId, rows]) => {
         const ex = workoutExercise(exId);
         const p = getPrescription(ex);
         const progression = getProgression(ex);
@@ -211,8 +214,9 @@ function updateWorkoutFocus() {
             : '';
     });
     // Gold marks the next action: the next set's tick while there is one (CSS), Finish once every set is ticked
+    const all = Object.values(activeWorkout.rows).flat();
     const finish = document.getElementById('woFinish');
-    if (finish) finish.classList.toggle('btn-primary', current === null && Object.keys(activeWorkout.rows).length > 0);
+    if (finish) finish.classList.toggle('btn-primary', all.length > 0 && all.every(r => r.done));
     return current;
 }
 
@@ -267,14 +271,18 @@ function toggleSetDone(exId, i) {
     if (row.done) {
         const rowEl = document.getElementById(`set_${exId}_${i}`);
         if (rowEl) rowEl.classList.add('pop');
-        floatXp(rowEl && rowEl.querySelector('.set-check'), SET_XP);
-        startRest(getPrescription(workoutExercise(exId)).restSec, nextUpLabel(exId));
-        if (tipShowing === 'wo-first') hideCoachTip(true);
-        queueTip('wo-effort');
-        queueTip('wo-rest');
+        floatXp(rowEl ? rowEl.querySelector('.set-check') : document.getElementById('fsGo'), SET_XP);
+        // The workout's last set starts no rest: a rest started and stopped at once could leave a "Rest over" push behind
+        const setsLeft = Object.values(activeWorkout.rows).some(rows => rows.some(r => !r.done));
+        if (setsLeft) startRest(getPrescription(workoutExercise(exId)).restSec, nextUpLabel(exId));
+        else if (focusMode()) renderFocus();
+        if (tipShowing === 'wo-first' || tipShowing === 'fs-first') hideCoachTip(true);
+        if (focusMode()) queueTip('fs-rest');
+        else { queueTip('wo-effort'); queueTip('wo-rest'); }
         checkRecord(exId, i);
         checkGhost(exId, i);
-        setBadgeNudge();
+        // One reaction per tap in the calm view: badge nudges wait for the summary
+        if (!focusMode()) setBadgeNudge();
     }
 }
 
@@ -492,6 +500,7 @@ function addSet(exId) {
 }
 
 function renderWorkoutCard(exId) {
+    if (focusMode()) { renderFocus(); return; }
     // Re-render one card in place (keeps scroll position)
     const scroll = window.scrollY;
     const temp = document.createElement('div');
@@ -651,6 +660,7 @@ function startRest(seconds, label = '') {
     bar.classList.toggle('has-tale', !!tale);
     bar.classList.add('show');
     tickRest();
+    if (activeWorkout && focusMode()) renderFocus();
 }
 
 function adjustRest(delta) {
@@ -675,6 +685,8 @@ function stopRest() {
     rest.interval = null;
     const bar = document.getElementById('restBar');
     if (bar) bar.classList.remove('show', 'done');
+    // The calm view swaps the rest ring back for the next set
+    if (activeWorkout && focusMode() && document.getElementById('fsStage')) renderFocus();
 }
 
 function tickRest() {
@@ -685,6 +697,15 @@ function tickRest() {
     const ring = document.getElementById('restRing');
     ring.style.setProperty('--arc', (passed * 100).toFixed(2));
     ring.style.setProperty('--turn', `${(-333.5 * passed).toFixed(2)}deg`);
+    const arc = document.getElementById('fsRestArc');
+    if (arc) {
+        arc.style.strokeDasharray = `${Math.max(0.1, passed * 100).toFixed(2)} 200`;
+        const time = document.getElementById('fsRestTime');
+        time.textContent = remaining > 0 ? document.getElementById('restTime').textContent : tr('Go');
+        time.classList.toggle('word', remaining <= 0);   // "C’est parti" must fit the ring
+    }
+    const navRest = document.getElementById('fsNavRest');
+    if (navRest) navRest.textContent = document.getElementById('restTime').textContent;
     if (remaining > 0 && remaining <= 3 && rest.lastTick !== remaining && document.visibilityState === 'visible') {
         rest.lastTick = remaining;
         playSound('tick');
@@ -697,7 +718,8 @@ function tickRest() {
         if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
         // Seen on screen already, so skip the lock-screen alert
         if (document.visibilityState === 'visible') cancelRestPush();
-        setTimeout(() => { if (rest.beeped) stopRest(); }, 5000);
+        // The calm view moves on to the next set almost at once; the bar lingers a few seconds
+        setTimeout(() => { if (rest.beeped) stopRest(); }, document.getElementById('fsRestArc') ? 900 : 5000);
     }
 }
 

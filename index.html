@@ -426,17 +426,23 @@
                     <div class="today-list" id="todayList"></div>
                 </details>
             </div>
-            <div id="weekPlan"></div>
             <div id="insightCard"></div>
+            <!-- Calm Today (v4.6): three rows; each opens a sheet holding the cards that used to sit here (js/today.js) -->
+            <div class="today-rows" id="todayRows"></div>
             <div id="guestCard"></div>
-            <div class="today-hero" id="todayHero"></div>
-            <div id="sagaCard"></div>
-            <div class="today-tiles">
-                <div id="questsCard"></div>
-                <div id="habitsCard"></div>
-                <div id="cardioEntry"></div>
+            <div id="todayHold" hidden>
+                <div data-sheet="week">
+                    <div id="weekPlan"></div>
+                    <div class="today-hero" id="todayHero"></div>
+                    <div class="today-tiles">
+                        <div id="questsCard"></div>
+                        <div id="cardioEntry"></div>
+                    </div>
+                    <div id="mobilityCard"></div>
+                </div>
+                <div data-sheet="habits"><div id="habitsCard"></div></div>
+                <div data-sheet="journey"><div id="sagaCard"></div></div>
             </div>
-            <div id="mobilityCard"></div>
             <div id="installCard"></div>
             <div data-remind-card="today"></div>
         </div>
@@ -828,6 +834,16 @@
     </div>
 </div>
 
+<!-- Calm Today: This week, Habits and Journey open here (js/today.js) -->
+<div class="modal-overlay" id="todayModal">
+    <div class="modal today-sheet"><div id="todaySheet"></div></div>
+</div>
+
+<!-- Calm workout: the exercise list and the "…" menu (js/focus.js) -->
+<div class="modal-overlay" id="focusModal">
+    <div class="modal fs-sheet"><div id="focusSheet"></div></div>
+</div>
+
 <div class="modal-overlay" id="swapModal">
     <div class="modal">
         <h2>Swap exercise</h2>
@@ -1008,6 +1024,7 @@
 <script src="js/steps.js"></script>
 <script src="js/builder.js"></script>
 <script src="js/workout.js"></script>
+<script src="js/focus.js"></script>
 <script src="js/cardio.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/library.js"></script>

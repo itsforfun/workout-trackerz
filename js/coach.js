@@ -1038,28 +1038,24 @@ function allTourSteps() {
     const cardioProgram = isCardioProgram();
     const cardioOn = cardioTarget() > 0;
     // The rings change with the program and the cardio setting, so the text does too
+    // Calm Today (v4.6): the week, habits and journey are rows that open sheets
     const rings = cardioProgram
         ? (cardioOn
-            ? 'Cardio sessions this week, cardio minutes toward your weekly target, and today\'s steps. A ring turns gold when it closes.'
-            : 'Cardio sessions this week and today\'s steps. A ring turns gold when it closes.')
+            ? 'Tap for your week: cardio sessions, cardio minutes, steps, your week plan and weekly quests.'
+            : 'Tap for your week: cardio sessions, steps, your week plan and weekly quests.')
         : (cardioOn
-            ? 'Lifting this week, cardio minutes toward your weekly target, and today\'s steps. A ring turns gold when it closes.'
-            : 'Lifting this week and today\'s steps. A ring turns gold when it closes.');
+            ? 'Tap for your week: workouts, cardio minutes, steps, your week plan and weekly quests.'
+            : 'Tap for your week: workouts, steps, your week plan and weekly quests.');
     const start = cardioProgram
         ? { id: 'start', target: '#startWorkoutBtn', title: 'Start here', text: 'Today\'s session: each block, the zone to stay in and your heart rate. Odyr times every block for you.' }
         : lifting
             ? { id: 'start', target: '#startWorkoutBtn', title: 'Start here', text: 'Today\'s session. Weights are filled in for you, and records and badges unlock as you go.' }
             : { id: 'start', target: '#restDay', title: 'Rest day', text: 'Recovery comes first. Cardio is optional, and lifting is one tap away.' };
     return [
-        { id: 'rings', target: '.hero-rings', title: cardioOn ? 'Three rings' : 'Two rings', text: rings },
-        { target: '#sagaCard', title: 'Your journey', text: 'Workouts, cardio, steps and habits move you along Odyr\'s road. Each landmark unlocks a page of his journal. Tap the card to see the map.' },
-        { target: '#weekPlan', title: 'Your week', text: cardioOn
-            ? 'Lifting days are named; dashed days are optional cardio. Miss a day and the next session simply waits for you.'
-            : 'Lifting days are named; the others are for rest. Miss a day and the next session simply waits for you.' },
+        { id: 'rings', target: '#row_week', title: 'This week', text: rings },
         start,
-        { target: '#questsCard', title: 'Weekly quests', text: 'Three new goals every Monday, set from your log and your goal. Each one you complete is worth 75 XP.' },
-        { target: '#todayHero .hl-open', title: 'Steps', text: 'Tap Steps for your daily steps from Apple Health, with a one-time setup.' },
-        { target: '#habitsCard', title: 'Daily habits', text: 'Set by your goal in Settings. Fat loss or muscle comes from these, whatever program you follow.' },
+        { target: '#row_journey', title: 'Your journey', text: 'Workouts, cardio, steps and habits move you along Odyr\'s road. Each landmark unlocks a page of his journal. A gold dot means something is waiting.' },
+        { target: '#row_habits', title: 'Daily habits', text: 'Set by your goal in Settings. Fat loss or muscle comes from these, whatever program you follow.' },
         { target: '.bottom-nav > .tab-btn[onclick="switchTab(\'progress\')"]', title: 'Progress', text: 'Your level, your consistency score, strength over time and a chart for every lift.' },
         { target: '.bottom-nav > .tab-btn[onclick="switchTab(\'settings\')"]', title: 'Settings', text: 'Your goal, cardio level, language and sounds. Help → How the coach works explains every rule, with its sources.' },
         { id: 'nav', target: '.bottom-nav', title: 'Everything else', text: 'Progress shows how far you’ve come; Settings holds your goal and help. The rest explains itself as you go.' },
@@ -1138,12 +1134,14 @@ function maybeStartTour() {
 // Seen tips are kept in workout_data._tips ({id: date}). One tip on screen at a time (the rest queue);
 // on Today at most one tip per visit, and none until the first workout is logged.
 const COACH_TIPS = {
+    'fs-first': 'Do the set, then tap Done. If your weight or reps were different, tap the number first.',
+    'fs-rest': 'Tap how the set felt: it sets next time’s weight. The dots and “…” hold everything else.',
     'wo-first': 'Do the set, then tick it. Change the weight or reps first if they were different.',
     'wo-effort': 'How did it feel? Your answer sets next time’s weight.',
     'wo-rest': 'Rest counts down at the bottom. Form shows how to do an exercise; Swap changes it.',
     'wo-summary': 'Your workout in one page. Your level and your journey just moved.',
-    journey: 'You moved along Odyr’s road. Tap the card to see the map and his journal.',
-    quests: 'New: weekly quests. Three goals every Monday, worth 75 XP each. Tap to see this week’s.',
+    journey: 'You moved along Odyr’s road. Open Journey to see the map and his journal.',
+    quests: 'New: weekly quests. Three goals every Monday, worth 75 XP each. They’re under This week.',
     trials: 'New: Trials. Each stretch of the road has a challenge, and finishing it earns a Relic.',
     badges: 'New: badges. The ones you’ve earned so far are waiting in the trophy room on Progress.',
     restday: 'Rest day. Recovery comes first; cardio is optional.',

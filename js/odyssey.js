@@ -74,8 +74,12 @@ function roadSvg(into, fromInto = into) {
 }
 
 // Glide the traveller (and the gold trail) from where it was last time to where it is now
+// `svg`: the road, or any element holding it (the saga card also has a horizon picture, which comes first)
 function travelTo(svg, fromInto, into) {
-    const traveller = svg.querySelector('.road-traveller');
+    const road = svg && svg.querySelector('.road-traveller') ? svg : svg && svg.closest('.saga-card, #sagaCard');
+    if (!road) return;
+    const traveller = road.querySelector('.road-traveller');
+    svg = traveller ? traveller.ownerSVGElement : svg;
     const trail = svg.querySelector('.road-done');
     if (!traveller || fromInto === into) return;
     if (prefersReducedMotion()) {
@@ -128,6 +132,10 @@ function horizonSvg(stop, saga = 1, sky = skyOfHour()) {
         <path class="hz-far" d="${ridge(74, 46, seed)}"/><path class="hz-near" d="${ridge(96, 34, seed * 1.7 + 2)}"/></svg>`;
 }
 
+// Leagues gained since the last visit, kept for this visit so Today's Journey row can say so (calm Today, v4.6)
+let sagaGained = 0;
+let sagaGlide = null;   // [from, to] of the traveller's last glide, replayed when the Journey sheet opens
+
 function renderSagaCard() {
     const el = document.getElementById('sagaCard');
     if (!el) return;
@@ -135,6 +143,7 @@ function renderSagaCard() {
     const seen = lastSeenLeagues();
     // Steps arrive after the first draw: only count travel once they're in, or they'd look like new leagues
     const gained = seen === null || !stepsLoaded ? 0 : Math.max(0, j.total - seen);
+    if (gained > 0) sagaGained = gained;
     // Starting point of the glide: last visit's spot in this saga (the Hearth if a saga was completed since)
     const fromTotal = seen === null ? j.total : Math.min(j.total, seen);
     const fromInto = Math.floor(fromTotal / SAGA_LENGTH) === j.saga - 1 ? fromTotal % SAGA_LENGTH : 0;
@@ -156,8 +165,10 @@ function renderSagaCard() {
         ${sagaLetterHtml()}
         ${sagaForkHtml()}`;
     travelTo(el.querySelector('svg'), fromInto, j.into);
+    sagaGlide = [fromInto, j.into];
     if (stepsLoaded) rememberLeagues(Math.max(seen || 0, j.total));   // a failed steps load never lowers it
     if (gained > 0) todayTip('journey');
+    if (typeof renderTodayRows === 'function') renderTodayRows();
 }
 
 // On the workout card: what this session does for the journey

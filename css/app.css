@@ -2724,3 +2724,89 @@ body:has(#workoutScreen.active):has(.rest-bar.show.has-tale) .coach-tip { bottom
 /* Guest in a browser tab: the one card on Today that says something is at stake */
 .guest-card.at-risk { box-shadow:var(--lift), inset 0 0 0 1px rgba(230,184,74,0.35); }
 .guest-count { display:block; margin-top:2px; font-size:0.75rem; color:var(--accent); }
+/* ── Calm workout (v4.6): one set at a time, js/focus.js ── */
+.wo-focus .rest-bar { display:none !important; }
+.wo-focus .workout-body { padding-top:var(--s2); }
+.fs { display:flex; flex-direction:column; min-height:calc(100dvh - 128px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.fs-nav { display:flex; justify-content:space-between; align-items:center; min-height:44px; }
+.fs-count, .fs-more { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 4px; border:none; background:none; color:var(--text-dim); font:inherit; font-size:0.9rem; cursor:pointer; }
+.fs-more { width:44px; justify-content:center; }
+.fs-note { margin:var(--s2) 0 0; font:400 1.15rem/1.3 'Instrument Serif',Georgia,serif; color:var(--text-dim); text-align:center; }
+.fs .wo-warmup { margin-top:var(--s3); }
+.fs-stage { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; padding:var(--s3) 0; animation:rise 0.34s var(--ease) both; }
+.fs-demo { width:min(42vw, 170px, 21vh); aspect-ratio:1; padding:0; border:none; background:none; cursor:pointer; }
+.fs-demo .guide-demo { max-width:none; }
+.fs-name { margin:0; font:500 1.6rem/1.2 Inter,system-ui,sans-serif; letter-spacing:-0.01em; text-wrap:balance; }
+.fs-sub { color:var(--text-muted); font-size:0.88rem; }
+.fs-nums { display:flex; align-items:flex-start; justify-content:center; gap:12px; margin:var(--s3) 0 var(--s1); }
+.fs-num { min-width:120px; padding:8px 6px; border:none; border-radius:24px; background:none; color:var(--text); cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none; transition:background 0.2s; }
+.fs-num b { display:block; font-weight:300; font-size:min(4.6rem, 19vw); line-height:1; letter-spacing:-0.04em; font-variant-numeric:tabular-nums; }
+.fs-num span { color:var(--text-muted); font-size:0.85rem; }
+.fs-num.on { background:rgba(230,184,74,0.1); }
+.fs-times { margin-top:min(1.9rem, 8vw); font-weight:300; font-size:2rem; color:var(--text-muted); }
+.fs-step { min-height:56px; display:flex; align-items:center; justify-content:center; gap:14px; padding:0 var(--s2); }
+.fs-hint { color:var(--text-muted); font-size:0.88rem; line-height:1.35; max-width:300px; }
+.fs-stepbtn { width:76px; height:52px; border:none; border-radius:999px; background:rgba(240,232,216,0.07); color:var(--text); font:300 1.7rem/1 Inter,sans-serif; cursor:pointer; touch-action:none; }
+.fs-stepbtn:active { background:rgba(240,232,216,0.14); }
+.fs-dots { display:flex; justify-content:center; gap:2px; min-height:44px; }
+.fs-dot { width:40px; height:44px; display:grid; place-items:center; padding:0; border:none; background:none; cursor:pointer; }
+.fs-dot i { width:12px; height:12px; border-radius:50%; box-shadow:inset 0 0 0 1.5px var(--text-muted); transition:background 0.3s, box-shadow 0.3s; }
+.fs-dot.done i { background:var(--accent); box-shadow:none; }
+.fs-dot.now i { box-shadow:inset 0 0 0 2px var(--accent); }
+.fs-dot.done.now i { box-shadow:0 0 0 3px rgba(230,184,74,0.3); }
+.fs-go { position:sticky; bottom:calc(14px + env(safe-area-inset-bottom)); width:100%; min-height:60px; border:none; border-radius:999px; background:var(--gold); color:#1b1408; font:600 1.1rem/1 Inter,sans-serif; cursor:pointer; box-shadow:0 16px 34px -16px rgba(217,178,95,0.75); transition:transform 0.15s var(--ease); }
+.fs-go:active { transform:scale(0.97); }
+/* Rest fills the screen */
+.fs-rest { gap:var(--s3); }
+.fs-ring { position:relative; width:min(68vw, 270px, 38vh); aspect-ratio:1; }
+.fs-ring svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.fs-ring path { fill:none; stroke-width:2.6; stroke-linecap:round; }
+.fs-ring .fr-track { stroke:rgba(240,232,216,0.12); }
+.fs-ring .fr-fill { stroke:url(#odyrGold); stroke-dasharray:0.1 200; transition:stroke-dasharray 0.25s linear; }
+.fs-ring b { position:absolute; inset:0; display:grid; place-items:center; font-weight:200; font-size:min(4.2rem, 17vw); letter-spacing:-0.03em; font-variant-numeric:tabular-nums; }
+.fs-feel .fs-sub { margin-bottom:10px; }
+.fs-chips { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.fs-chips button { min-height:46px; padding:0 18px; border:none; border-radius:999px; background:none; box-shadow:inset 0 0 0 1px var(--hairline); color:var(--text-dim); font:inherit; font-size:0.92rem; cursor:pointer; }
+.fs-chips button.on { box-shadow:inset 0 0 0 1.5px var(--accent); color:var(--accent); }
+.fs-tale { margin:0; max-width:300px; font:400 1.05rem/1.3 'Instrument Serif',Georgia,serif; color:var(--text-dim); }
+.fs-next { color:var(--text-dim); font-size:0.9rem; }
+.fs-next span { color:var(--text-muted); text-transform:uppercase; font-size:11px; font-weight:600; letter-spacing:0.12em; margin-right:4px; }
+.fs-rest-actions { position:sticky; bottom:calc(14px + env(safe-area-inset-bottom)); display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.fs-quiet, .fs-skip { min-height:56px; border:none; border-radius:999px; background:none; color:var(--text-dim); font:inherit; font-size:0.95rem; cursor:pointer; }
+.fs-skip { background:rgba(240,232,216,0.08); color:var(--text); }
+.fs-end .fs-mark { width:64px; height:64px; margin-bottom:var(--s2); }
+.fs-voice { margin:0; font:400 1.4rem/1.2 'Instrument Serif',Georgia,serif; color:var(--text-dim); }
+/* The sheets behind "Exercise N of M" and "…" */
+.fs-sheet h2 { margin:6px 0 4px; font-family:Inter,system-ui,sans-serif; font-weight:500; font-size:1.15rem; letter-spacing:0; }
+.fs-sheet > div > p { margin:0 0 8px; color:var(--text-dim); font-size:0.9rem; }
+.fs-item { display:flex; justify-content:space-between; align-items:center; gap:14px; width:100%; min-height:56px; padding:0; border:none; border-top:1px solid var(--hairline); background:none; color:var(--text); font:inherit; font-size:0.98rem; text-align:left; cursor:pointer; }
+.fs-item em { flex:none; font-style:normal; color:var(--text-muted); font-size:0.85rem; }
+.fs-item.now { color:var(--accent); }
+.fs-item-quiet span { color:var(--text-dim); }
+.fs-coach-note { font-style:italic; }
+.fs-plates { margin:var(--s2) 0; }
+.wo-view-switch { display:block; margin:0 auto var(--s3); min-height:44px; padding:0 16px; border:none; border-radius:999px; background:rgba(240,232,216,0.06); color:var(--text-dim); font:inherit; font-size:0.85rem; cursor:pointer; }
+body:has(#workoutScreen.active.wo-focus) .coach-tip { bottom:auto !important; top:calc(env(safe-area-inset-top) + 80px); }
+@media (max-height:680px) { .fs-demo { width:15vh; } .fs-num b { font-size:3.6rem; } .fs-nums { margin:var(--s2) 0 0; } }
+@media (prefers-reduced-motion: reduce) { .fs-ring .fr-fill { transition:none; } .fs-go { transition:none; } }
+
+/* ── Calm Today (v4.6): the session, then three quiet rows that open sheets ── */
+.today-rows { margin:var(--s4, 16px) 0; border-top:0.5px solid rgba(239,230,214,0.08); }
+.today-row { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:56px; padding:0 4px; background:none; border:0; border-bottom:0.5px solid rgba(239,230,214,0.08); color:var(--text, #efe6d6); font:inherit; font-size:1rem; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.today-row:active { background:rgba(239,230,214,0.03); }
+.today-row .tr-value { display:flex; align-items:center; gap:8px; color:var(--text-dim); font-size:0.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:62%; }
+.today-row .tr-value::after { content:'›'; color:var(--text-muted); font-size:1.1rem; margin-left:2px; }
+.today-row .tr-value.all, .today-row .tr-value.gain { color:var(--accent, #e6b84a); }
+.today-row .tr-dot { width:7px; height:7px; border-radius:50%; background:var(--accent, #e6b84a); flex:none; }
+.today-sheet { max-height:86vh; overflow-y:auto; }
+.today-sheet [data-sheet] > div + div { margin-top:var(--s4, 16px); }
+.today-sheet .today-hero, .today-sheet #weekPlan { margin-top:0; }
+#todayHold[hidden] { display:none !important; }
+/* v4.6 review fixes: card text inside the Today sheet keeps its card size; long "Go" words fit the ring; rest time in the nav */
+.modal.today-sheet .mobility-card p { font-size:0.76rem; line-height:1.5; margin-bottom:12px; }
+.modal.today-sheet p.habits-goal { font-size:0.75rem; line-height:1.5; margin:var(--s2) 0 var(--s1); }
+.fs-ring b.word { font-size:1.6rem; letter-spacing:0.02em; }
+.fs-navrest { margin-left:auto; margin-right:8px; font-variant-numeric:tabular-nums; color:var(--accent, #e6b84a); font-size:0.9rem; }
+.fs-num.nudge { animation:fsNudge 0.5s var(--ease, ease); }
+@keyframes fsNudge { 0%,100% { transform:none; } 30% { transform:scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { @keyframes fsNudge { 0%,100% { opacity:1; } 30% { opacity:0.6; } } }
