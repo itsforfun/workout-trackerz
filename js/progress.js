@@ -123,7 +123,7 @@ function renderPart(name, fn) {
 // Progress: level and all-time tiles, then the lifts of one workout at a time (segments above the list,
 // opening on the workout you did last). The open lift shows its chart, strength standards and weekly log
 // right under its row; tapping it again folds it away.
-let liftOpen = true;
+let liftOpen = false;   // calm (v4.8): the list first, a lift's chart only once tapped
 let liftDay = null;
 
 function renderProgress() {
@@ -151,7 +151,7 @@ function setLiftDay(day) {
     if (day === liftDay) return;
     haptic();
     liftDay = day;
-    liftOpen = true;
+    liftOpen = false;
     renderLifts();
 }
 
@@ -692,7 +692,7 @@ function renderOverview() {
         <button class="ov-tile ${cls}" onclick="${onclick}">
             <span class="ov-kicker">${kicker}</span>
             <span class="ov-value">${value}</span>
-            <span class="ov-sub">${sub}</span>
+            ${sub ? `<span class="ov-sub">${sub}</span>` : ''}
         </button>`;
     el.innerHTML = `
         <button class="ov-hero" onclick="openTrophyRoom()">
@@ -706,13 +706,12 @@ function renderOverview() {
         ${strengthCardHtml()}
         <div class="ov-grid">
             ${tile('', "openTrophyRoom()", 'Streak', `<strong>${streak.streak}</strong><small>${streak.streak === 1 ? 'week' : 'weeks'}</small>`,
-                `<span>Best ${Math.max(stats.bestStreak, streak.streak)}</span>`)}
+                '')}
             ${tile('', "scrollToCard('liftsHead')", 'Records', `<strong>${stats.records}</strong>`,
-                weekRecs ? `<span class="ov-gold">+${weekRecs} this week</span>` : '<span>all time</span>')}
+                weekRecs ? `<span class="ov-gold">+${weekRecs} this week</span>` : '')}
             ${tile('', "scrollToCard('liftsHead')", 'Strength tier', `<span class="ov-tier" style="color:${TIERS[avgTier].color}">${escapeHtml(tierName(avgTier))}</span>`,
-                topTier ? `<span>Best: ${escapeHtml(tierName(topTier))}</span>` : '<span>Log a lift to get ranked</span>')}
-            ${tile('', "openScore()", 'Score', `<strong>${score.score}</strong><small>/100</small>`,
-                '<span>consistency, last 7 days</span>')}
+                topTier ? '' : '<span>Log a lift to get ranked</span>')}
+            ${tile('', "openScore()", 'Score', `<strong>${score.score}</strong><small>/100</small>`, '')}
         </div>
     `;
     rollNumbers(el);
@@ -733,7 +732,7 @@ function strengthCardHtml() {
             ${sparkSvg(points.map(p => p.value), { w: 320, h: 72, area: true })}
             <p class="sc-note">${pct === null
                 ? 'Your strength line starts after your next workout.'
-                : `Estimated from the weight and reps of ${lifts} ${lifts === 1 ? 'lift' : 'lifts'}. Tap a lift below for its own chart.`}</p>
+                : ''}</p>
         </button>`;
 }
 
@@ -748,7 +747,7 @@ function scrollToCard(id) {
 //  A workout is its `_sessions` entry plus the sets logged that day under its exercises (this cycle or an archived one).
 // ════════════════════════════════════════════
 
-const HISTORY_SHOWN = 5;
+const HISTORY_SHOWN = 3;
 let historyAll = false;   // "Show all" tapped
 let historyOpen = null;   // { program, session, refs }
 

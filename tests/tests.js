@@ -1014,6 +1014,11 @@
         ['levelCard', 'achievementsCard', 'progressSummary', 'progressExercise'].forEach(id => assert(!document.getElementById(id), `${id} still on the page`));
         assert(!page.contains(document.getElementById('consistencyCard')), 'score breakdown still on Progress');
         const panel = document.getElementById('liftPanel');
+        const segs = document.querySelectorAll('#liftDays .ld-seg');
+        if (segs.length > 1) { segs[(liftDay + 1) % segs.length].click(); segs[(liftDay + segs.length - 1) % segs.length].click(); }
+        else { liftOpen = false; renderLifts(); }
+        assert(!document.querySelector('.progress-row.active') && panel.hidden, 'a lift is open before any tap');
+        document.querySelector('.progress-row').click();
         const open = document.querySelector('.progress-row.active');
         assert(open && open.nextElementSibling === panel && !panel.hidden, 'open lift has no panel under it');
         const ex = getExercise(open.dataset.ex);
@@ -1058,7 +1063,9 @@
         assert(card.querySelector('.sc-value').textContent.trim().startsWith('+'), 'overall change not shown');
         const trained = dayLifts().filter(e => strengthHistory(e).length).length;
         assert(trained && document.querySelectorAll('.progress-row .spark').length === trained, 'every trained lift needs its trend on its row');
+        selectProgressExercise(dayLifts().find(e => strengthHistory(e).length).id);
         if (typeof Chart !== 'undefined') equal(progressChart.data.labels.length, strengthHistory(getExercise(progressExerciseId)).length, 'chart points = workouts');
+        assert(!document.getElementById('page-progress').querySelector('[data-pro-card]'), 'the Pro card is back on Progress');
     });
 
     await check('Badges are harder, and badges earned under the old targets are re-measured once, quietly', () => {
@@ -1097,7 +1104,7 @@
         const other = (liftDay + 1) % prog.days.length;
         segs[other].click();
         assert(rows().length && rows().every(ex => ex.day === other), 'segment did not switch the list');
-        assert(document.querySelector('.progress-row.active'), 'no lift open in the new workout');
+        assert(!document.querySelector('.progress-row.active'), 'a lift opened by itself in the new workout');
         // Selecting a lift from another workout jumps to its segment
         const elsewhere = prog.exercises.find(ex => ex.day !== liftDay);
         selectProgressExercise(elsewhere.id);

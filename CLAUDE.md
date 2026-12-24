@@ -866,3 +866,10 @@ reference/debug-screenshots/  ← Supabase key page, "Script error" console, Git
 - `#todayMuscles` gets the class `calm` on the card; CSS hides `.bh-read` (Session/This week switch, rows, library link), `.bh-legend` and `.bh-sets` there. A see-through button over the figure (`.bh-open`) and the caption open `openTodaySheet('body')`: `todaySheetOpen = 'body'` makes `renderTodayBody` move the element (live canvas included) into `#todaySheet` without `calm`, so every detail shows and drag/tap-a-muscle work there; `closeTodaySheet` re-renders it back onto the card (or the rest card). The figure on the card can't be dragged (the tap opens the sheet).
 - The "+20 leagues" journey line (`#todaySaga`) is hidden on the card (the Journey row says it). The coach note (`#insightCard`) is a plain line without box or icon. In the one-set workout the warm-up is a quiet row, not a card with a display heading.
 
+## 102. Calmer Progress (v4.8, 2026-12-24) — supersedes the open-lift default in section 40 and the Pro card placement in section 28
+- Owner: "make Progress calmer too". The page went from ~2,700px to ~1,550px with sample data.
+- Lifts start folded (`liftOpen = false`); a lift's chart, standards bar and weekly log open only when its row is tapped, and switching the workout segment folds them again (`setLiftDay`). `selectProgressExercise` still opens one.
+- History lists the last 3 workouts (`HISTORY_SHOWN`), then "Show all N". The Lifts and History headings have no hint text. The strength card has no explanation line under the chart (`.sc-note` only shows "Your strength line starts after your next workout").
+- The four figures (Streak, Records, Strength tier, Score) show a line under the number only when it carries news: "+N this week" on Records, "Log a lift to get ranked" on Strength tier.
+- The Odyr Pro waitlist card is only in Settings now.
+
