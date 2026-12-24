@@ -260,7 +260,12 @@
         switchTab('today');
         const nav = document.querySelector('.bottom-nav');
         const scroll = y => { window.scrollTo(0, y); tabBarOnScroll(); };
+        // Room to scroll whatever Today's length (it is about one screen since v4.7)
+        const room = document.createElement('div');
+        room.style.height = '2000px';
+        document.getElementById('page-today').appendChild(room);
         tabLens.lift = 0;
+        try {
         scroll(0); scroll(120); scroll(300);
         assert(nav.classList.contains('collapsed'), 'did not collapse when scrolling down');
         scroll(260);
@@ -280,6 +285,7 @@
         openRecap();
         assert(getComputedStyle(nav).opacity === '0' || getComputedStyle(nav).translate !== 'none', 'bar still showing under a sheet');
         closeRecap();
+        } finally { room.remove(); }
     });
 
     await check('Missed sessions: rounds bring a skipped session back, top-ups follow the program\'s own week', () => {
