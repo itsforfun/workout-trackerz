@@ -146,11 +146,19 @@ function focusRestHtml(t) {
                 <svg viewBox="0 0 100 100" aria-hidden="true"><path class="fr-track" d="M68.6 21.6 A34 34 0 1 0 78.6 32.8"/><path class="fr-fill" id="fsRestArc" d="M68.6 21.6 A34 34 0 1 0 78.6 32.8" pathLength="100"/></svg>
                 <b id="fsRestTime" role="timer"></b>
             </div>
+            ${focusNewsHtml()}
             ${last ? focusFeelHtml(w.lastSet.slot, w.lastSet.i) : ''}
             ${tale ? `<p class="fs-tale">${escapeHtml(tale)}</p>` : ''}
             ${next}
         </div>
         <div class="fs-rest-actions"><button class="fs-quiet" onclick="adjustRest(15)">+15 s</button><button class="fs-skip" onclick="stopRest()">Skip rest</button></div>`;
+}
+
+// The set's news (a record, else a beaten ghost), in one gold line on the rest screen: the tap's only reaction besides the rest itself
+function focusNewsHtml() {
+    const n = activeWorkout.setNews, last = activeWorkout.lastSet;
+    if (!n || !last || n.slot !== last.slot || n.i !== last.i) return '';
+    return `<p class="fs-news is-${n.kind}" data-no-i18n>${escapeHtml(n.text)}</p>`;
 }
 
 // "How did it feel?" for one done set: on the rest screen, on a done set picked from the dots, and for the last set

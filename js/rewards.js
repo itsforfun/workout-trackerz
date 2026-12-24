@@ -939,9 +939,9 @@ function queueMoment(show, keep = !!show.keep) {
     nextMoment();
 }
 
-// A big workout can earn a level, several badges, a quest, a relic and a landmark at once (v3.9): at most two play
-// in turn, the rest are summed up in one line (all of them are already saved and shown on Progress)
-const MOMENTS_IN_A_ROW = 2;
+// A big workout can earn a level, several badges, a quest, a relic and a landmark at once (v3.9): one plays (v5.0; was two),
+// the rest are summed up in one line (all of them are already saved and shown on Progress)
+const MOMENTS_IN_A_ROW = 1;   // one reaction per tap (v5.0); level-ups and the recap are never dropped
 let momentsHidden = 0;
 let momentsInRow = 0;   // moments played since the queue was last empty
 

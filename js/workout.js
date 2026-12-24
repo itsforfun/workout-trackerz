@@ -271,35 +271,29 @@ function toggleSetDone(exId, i) {
     if (row.done) {
         const rowEl = document.getElementById(`set_${exId}_${i}`);
         if (rowEl) rowEl.classList.add('pop');
-        floatXp(rowEl ? rowEl.querySelector('.set-check') : document.getElementById('fsGo'), SET_XP);
+        // One reaction per tap (v5.0): the set's news (a record, else a beaten ghost) is said once, on the rest screen
+        // in the one-set view or as one toast in the list. XP, badges and the full record moment wait for the summary.
+        const rec = checkRecord(exId, i);
+        const ghost = checkGhost(exId, i);
+        const news = rec || ghost;
+        activeWorkout.setNews = news ? { slot: exId, i, ...news } : null;
+        if (news && news.kind === 'record') playSound('record');
         // The workout's last set starts no rest: a rest started and stopped at once could leave a "Rest over" push behind
         const setsLeft = Object.values(activeWorkout.rows).some(rows => rows.some(r => !r.done));
         if (setsLeft) startRest(getPrescription(workoutExercise(exId)).restSec, nextUpLabel(exId));
         else if (focusMode()) renderFocus();
         if (tipShowing === 'wo-first' || tipShowing === 'fs-first') hideCoachTip(true);
         if (focusMode()) queueTip('fs-rest');
-        else { queueTip('wo-effort'); queueTip('wo-rest'); }
-        checkRecord(exId, i);
-        checkGhost(exId, i);
-        // One reaction per tap in the calm view: badge nudges wait for the summary
-        if (!focusMode()) setBadgeNudge();
+        else {
+            queueTip('wo-effort'); queueTip('wo-rest');
+            if (news) showToast(news.text);
+            else setBadgeNudge();
+        }
     }
 }
 
-// A soft "+5 XP" rises from the tick, so XP builds visibly set by set
+// XP per ticked set (shown on the summary, not set by set since v5.0)
 const SET_XP = 5;
-
-function floatXp(anchor, amount) {
-    if (!anchor) return;
-    const r = anchor.getBoundingClientRect();
-    const el = document.createElement('div');
-    el.className = 'xp-float';
-    el.textContent = `+${amount} XP`;
-    el.style.left = `${r.left + r.width / 2}px`;
-    el.style.top = `${r.top}px`;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 1200);
-}
 
 // ── Your ghost: you, four weeks ago. Beat its best set and it turns gold (once per workout). ──
 const GHOST_DAYS = 28;
@@ -325,35 +319,38 @@ function checkGhost(slot, i) {
     const ex = workoutExercise(slot);
     const ghost = ghostOf(ex);
     const ghosts = activeWorkout.ghosts || (activeWorkout.ghosts = {});
-    if (!ghost || ghosts[slot]) return;
+    if (!ghost || ghosts[slot]) return null;
     const row = activeWorkout.rows[slot][i];
     const reps = parseInt(row.reps);
-    if (!(reps > 0)) return;
+    if (!(reps > 0)) return null;
     const kg = displayToKg(row.kg);
     const value = isRepsBased(ex) ? reps : strengthOf(ex, { kg, sets: [{ kg, reps }] });
-    if (!(value > ghost.value)) return;
+    if (!(value > ghost.value)) return null;
     ghosts[slot] = true;
     persistActiveWorkout();
     const chip = document.getElementById(`ghost_${slot}`);
     if (chip) chip.outerHTML = ghostChipHtml(ex, slot);
-    showToast(`You beat your ghost on ${exerciseDisplayName(ex, activeWorkout.week)}`);
+    return { kind: 'ghost', text: tr(`You beat your ghost on ${exerciseDisplayName(ex, activeWorkout.week)}`) };
 }
 
 // ── New record: a set beyond the best ever logged for this exercise ──
 // Shown once per exercise per workout (again only if a later set goes even higher).
+// Returns the news for the rest screen ({kind, text}) or null; the full record moment is the summary's job.
 function checkRecord(slot, i) {
     const ex = workoutExercise(slot);
-    if (ex.assist) return;
+    if (ex.assist) return null;
     const row = activeWorkout.rows[slot][i];
-    if (!(parseInt(row.reps) > 0)) return;
+    if (!(parseInt(row.reps) > 0)) return null;
     const value = isRepsBased(ex) ? parseInt(row.reps) : displayToKg(row.kg);
     const prev = getBestKg(ex.id);
-    if (!(value > 0) || prev === null) return;   // nothing logged before: nothing to beat yet
+    if (!(value > 0) || prev === null) return null;   // nothing logged before: nothing to beat yet
     const records = activeWorkout.records || (activeWorkout.records = {});
-    if (value <= Math.max(prev, records[slot] || 0)) return;
+    if (value <= Math.max(prev, records[slot] || 0)) return null;
     records[slot] = value;
     persistActiveWorkout();
-    showRecord(ex, value, prev);
+    const shown = isRepsBased(ex) ? `${value} ${repWord(ex)}` : `${kgToDisplay(value)} ${setWeightUnit(ex)}`;
+    const gain = isRepsBased(ex) ? `+${value - prev}` : `+${kgToDisplay(value - prev)} ${setWeightUnit(ex)}`;
+    return { kind: 'record', text: `${tr('New record')} · ${shown} · ${gain}` };
 }
 
 let recordTimer = null;

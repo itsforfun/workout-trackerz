@@ -2520,7 +2520,7 @@
             sb = { from: () => pageQ };
             const { data: all } = await fetchStepPages('date, steps');   // loadSteps itself is stubbed in test mode
             equal(all.length, 1500, 'steps older than 1,000 rows were cut off');
-            // At most two moments in a row; the rest are summed up
+            // One moment at a time; the rest are summed up
             momentQueue.length = 0;
             momentsHidden = 0;
             momentsInRow = 0;
@@ -2535,7 +2535,7 @@
             queueMoment(() => { level++; }, true);   // a level-up or the recap, queued last
             summaryOpen = savedOpen;
             for (let i = 0; i < 5; i++) nextMoment();
-            equal(shown, 2, 'more than two pop-ups in a row');
+            equal(shown, 1, 'more than one pop-up in a row');
             equal(level, 1, 'the level-up (or recap) was dropped by the cap');
             equal(momentsHidden, 0, 'the rest were not summed up');
         } finally {
@@ -2938,13 +2938,33 @@
         }
     });
 
-    await check('Ticking a set shows the XP it earned', () => {
-        const anchor = document.createElement('button');
-        document.body.appendChild(anchor);
-        floatXp(anchor, SET_XP);
-        const el = document.querySelector('.xp-float');
-        assert(el && el.textContent.includes('+5'), 'no +5 XP');
-        el.remove(); anchor.remove();
+    await check('One reaction per tap: a record shows on the rest screen only, no pop-up, no XP float', () => {
+        momentQueue.length = 0;
+        closeRecord();
+        localStorage.setItem('odyr_wo_view', 'focus');
+        try {
+            beginWorkout(null);
+            const slot = Object.keys(activeWorkout.rows).find(k => { const e = workoutExercise(k); return e && !e.assist && !isRepsBased(e) && getBestKg(e.id) !== null; });
+            assert(slot, 'the fixture needs a lift with a best in today\'s workout');
+            const best = getBestKg(workoutExercise(slot).id);
+            const rows = activeWorkout.rows[slot];
+            rows[0].kg = kgToDisplay(best + 10); rows[0].reps = '8';
+            activeWorkout.focus = { slot, pick: null };
+            activeWorkout.lastSet = { slot, i: 0 };
+            toggleSetDone(slot, 0);
+            equal(momentQueue.length, 0, 'a record queued a pop-up mid-workout');
+            assert(!document.getElementById('recordMoment').classList.contains('show'), 'the record pop-up showed mid-workout');
+            assert(!document.querySelector('.xp-float'), 'an XP float rose');
+            const news = document.querySelector('#workoutBody .fs-news.is-record');
+            assert(news && /New record|Nouveau record/.test(news.textContent), 'the rest screen does not name the record');
+            assert(activeWorkout.records && activeWorkout.records[slot], 'the record was not kept for the summary');
+        } finally {
+            stopRest();
+            activeWorkout = null;
+            try { localStorage.removeItem(activeWorkoutKey()); } catch (e) { /* private mode */ }
+            localStorage.removeItem('odyr_wo_view');
+            showScreen('app');
+        }
     });
 
     // ── Pro waitlist ──

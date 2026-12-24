@@ -1816,16 +1816,6 @@ button.hl-row { border:none; background:none; padding:0; font:inherit; color:inh
 button.hl-row:active { opacity:0.7; }
 .hl-chev { margin-left:-2px; letter-spacing:0; color:var(--text-dim); }
 
-.xp-float { position:fixed; z-index:400; pointer-events:none; transform:translate(-50%, 0); font-size:0.72rem; font-weight:600;
-    letter-spacing:0.06em; color:var(--accent); text-shadow:0 1px 8px rgba(0,0,0,0.6); animation:xpFloat 1.1s var(--ease) forwards; }
-@keyframes xpFloat {
-    0% { opacity:0; transform:translate(-50%, 4px); }
-    20% { opacity:1; }
-    100% { opacity:0; transform:translate(-50%, -34px); }
-}
-@media (prefers-reduced-motion: reduce) {
-    @keyframes xpFloat { 0% { opacity:0; transform:translate(-50%, -14px); } 25% { opacity:1; } 100% { opacity:0; transform:translate(-50%, -14px); } }
-}
 
 /* ── Progress without repeats (v1.55): lifts open in place, score breakdown on Today, XP sources in the trophy room ── */
 .progress-panel[hidden] { display:none; }
@@ -2850,3 +2840,7 @@ body:has(#workoutScreen.active.wo-focus) .coach-tip { bottom:auto !important; to
 #page-settings .sr-body > .auth-error + form, #page-settings .sr-body > .day-label:first-child { margin-top:0 !important; }
 #page-settings .sr-body .danger-zone { margin-top:32px; }
 #page-settings .settings-pro { margin-top:40px; }
+
+/* One reaction per tap (v5.0): the set's news, one gold line on the rest screen */
+.fs-news { margin:14px auto 0; max-width:300px; text-align:center; font-size:0.86rem; font-weight:500; letter-spacing:0.02em; color:var(--text-dim); animation:rise .4s var(--ease) both; }
+.fs-news.is-record { color:var(--accent); }
